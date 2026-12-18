@@ -28,6 +28,67 @@ public static class WebAssets
     public static bool IsAction(string? url)
         => url != null && url.StartsWith(ActionPrefix, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// True for any address on the internal host, whatever the scheme (the virtual host mapping also answers
+    /// http://app.armchro.internal).
+    /// </summary>
+    public static bool IsInternalHost(string? url)
+        => url != null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Host.Equals(Host, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The internal page address with the tab's secret in the fragment ("#t=..."). The fragment is never sent to a
+    /// server or in a Referer header, and other origins cannot read it, so only Armchro and the page itself know it.
+    /// </summary>
+    public static string WithToken(string url, string token)
+    {
+        if (!IsInternal(url) || IsAction(url))
+        {
+            return url;
+        }
+
+        var hash = url.IndexOf('#');
+        return (hash < 0 ? url : url[..hash]) + "#t=" + token;
+    }
+
+    /// <summary>The secret an internal page was opened with ("#t=..."), or null.</summary>
+    public static string? PageToken(string? url)
+    {
+        var hash = url?.IndexOf('#') ?? -1;
+        return hash < 0 ? null : ReadParameter(url![(hash + 1)..], "t");
+    }
+
+    /// <summary>The secret an action carries ("?...&amp;t=..."), or null.</summary>
+    public static string? ActionToken(string? url)
+    {
+        var q = url?.IndexOf('?') ?? -1;
+        if (q < 0)
+        {
+            return null;
+        }
+
+        var hash = url!.IndexOf('#', q);
+        return ReadParameter(hash < 0 ? url[(q + 1)..] : url[(q + 1)..hash], "t");
+    }
+
+    private static string? ReadParameter(string query, string name)
+    {
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            if (eq > 0 && pair.AsSpan(0, eq).SequenceEqual(name))
+            {
+                return Uri.UnescapeDataString(pair[(eq + 1)..]);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Constant-time comparison of two tokens (null never matches).</summary>
+    public static bool TokenMatches(string? candidate, string expected)
+        => candidate != null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.ASCII.GetBytes(candidate), System.Text.Encoding.ASCII.GetBytes(expected));
+
     public static string WarningUrl(string blockedUrl, string reason, string listName)
         => $"{Origin}/warning.html?url={Uri.EscapeDataString(blockedUrl)}&reason={Uri.EscapeDataString(reason)}&list={Uri.EscapeDataString(listName)}";
 

@@ -897,7 +897,7 @@ public partial class MainWindow
         {
             try
             {
-                core.Navigate(url);
+                core.Navigate(WebAssets.WithToken(url, tab.InternalToken));
             }
             catch (ArgumentException)
             {
@@ -943,7 +943,7 @@ public partial class MainWindow
         tab.PendingUrl = null;
         try
         {
-            core.Navigate(url);
+            core.Navigate(WebAssets.WithToken(url, tab.InternalToken));
         }
         catch (ArgumentException)
         {
@@ -960,11 +960,29 @@ public partial class MainWindow
             // Only Armchro's own pages send actions, and never through a redirect: a server that answers a
             // navigation started from the new tab page with a redirect to the action address must not be able to
             // trigger one (the engine still reports the internal page as the source during that redirect).
-            if (WebAssets.IsInternal(core.Source) && !e.IsRedirected)
+            // The action must also carry this tab's secret, which only the internal page shown in this tab knows:
+            // a page that opened this tab as a pop-up and sets its location to an action address does not.
+            if (WebAssets.IsInternal(core.Source) && !e.IsRedirected
+                && WebAssets.TokenMatches(WebAssets.ActionToken(uri), tab.InternalToken)
+                && WebAssets.TokenMatches(WebAssets.PageToken(core.Source), tab.InternalToken))
             {
                 Dispatcher.BeginInvoke(() => HandleInternalAction(tab, uri));
             }
+            else
+            {
+                Log.Warn("Ignored an internal action that Armchro's own page in this tab did not send.");
+            }
 
+            return;
+        }
+
+        if (WebAssets.IsInternalHost(uri)
+            && !(WebAssets.IsInternal(uri) && WebAssets.TokenMatches(WebAssets.PageToken(uri), tab.InternalToken)))
+        {
+            // Armchro's pages are opened only by Armchro (with the tab's secret). A web page may not navigate a tab
+            // to them, for example to show its own text under "armchro://warning".
+            e.Cancel = true;
+            Log.Warn("Blocked a navigation to an internal page that Armchro did not start.");
             return;
         }
 
@@ -977,8 +995,8 @@ public partial class MainWindow
                 var list = _blocker.ListName(verdict);
                 LogSecurity(SecurityEventKinds.MaliciousSiteBlocked, SecuritySeverity.Critical, uri, $"Listed in {list}");
                 tab.LastBlockedUrl = uri;
-                Dispatcher.BeginInvoke(() => core.Navigate(WebAssets.WarningUrl(uri,
-                    "This site is on a list of sites known to distribute malware or steal personal information.", list)));
+                Dispatcher.BeginInvoke(() => core.Navigate(WebAssets.WithToken(WebAssets.WarningUrl(uri,
+                    "This site is on a list of sites known to distribute malware or steal personal information.", list), tab.InternalToken)));
                 return;
             }
         }
@@ -1486,6 +1504,9 @@ public partial class MainWindow
         }
     }
 
+    private static bool IsWebUrl(string? url)
+        => url != null && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
     private static bool IsOpenableUrl(string? url)
         => url != null && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                            || url.StartsWith("file:", StringComparison.OrdinalIgnoreCase));
@@ -1580,7 +1601,7 @@ public partial class MainWindow
 
                 break;
             case "open":
-                if (query.GetValueOrDefault("url") is { } url && IsOpenableUrl(url))
+                if (query.GetValueOrDefault("url") is { } url && IsWebUrl(url) && !WebAssets.IsInternalHost(url))
                 {
                     NavigateTab(tab, url);
                 }
@@ -1590,7 +1611,8 @@ public partial class MainWindow
                 {
                     var raw = query.GetValueOrDefault("url");
                     var normalized = Omnibox.Interpret(raw);
-                    if (normalized.Kind == OmniboxKind.Url && IsOpenableUrl(normalized.Value) && ntp.Shortcuts.Count < 40)
+                    if (normalized.Kind == OmniboxKind.Url && IsOpenableUrl(normalized.Value) && !WebAssets.IsInternalHost(normalized.Value)
+                        && ntp.Shortcuts.Count < 40)
                     {
                         var title = query.GetValueOrDefault("title");
                         ntp.Shortcuts.Add(new NewTabShortcut

@@ -223,9 +223,9 @@ internal static partial class FilterParser
             path = path[..^1];
         }
 
-        if (path.Contains('^') || !IsCompactHost(host))
+        if (path.Contains('^') || !IsCompactHost(host) || (category == FilterCategory.Malicious && !host.Contains('.')))
         {
-            return false;
+            return false; // a dangerous-site rule on a bare label ("||com/x") is left to ParseNetwork, which refuses it
         }
 
         // Types: "$all" is every type; without options, every subresource, and documents too for malicious-site lists.
@@ -681,7 +681,101 @@ internal static partial class FilterParser
             }
         }
 
+        if (IsTooBroad(filter, isException, category))
+        {
+            return ParsedLine.Unsupported;
+        }
+
         return new ParsedLine(LineKind.Network, Network: filter);
+    }
+
+    /// <summary>
+    /// Lines that a damaged or hostile list could use to switch filtering off everywhere, or (in a dangerous-site
+    /// list) to block unrelated sites that cannot be unblocked. Real list rules always name a site.
+    /// </summary>
+    private static bool IsTooBroad(NetworkFilter filter, bool isException, FilterCategory category)
+    {
+        var limitedToSites = filter.IncludeDomains is { Length: > 0 };
+        var anchoredHost = filter.HostAnchor ? AnchoredHost(filter.Segments) : null;
+
+        if (isException && !limitedToSites)
+        {
+            // "@@|https://$document", "@@*$document,all": a page-wide exception needs a real site ("||site.tld^").
+            if (filter.PageFlags != PageExceptionFlags.None && (anchoredHost is null || !anchoredHost.Contains('.')))
+            {
+                return true;
+            }
+
+            // "@@||com^$all" would allow every .com site.
+            if (filter.Hostname is { } h && !h.Contains('.'))
+            {
+                return true;
+            }
+
+            // "@@ttp", "@@.com": a few letters anywhere in the address match nearly every request.
+            if (!filter.HostAnchor && !filter.StartAnchor && LiteralLength(filter.Segments) < 4)
+            {
+                return true;
+            }
+        }
+
+        if (category == FilterCategory.Malicious && !isException)
+        {
+            // Dangerous-site lists list sites and addresses; a truncated line such as "ht" or "com" must not
+            // become a rule that blocks (unpausable) every address containing it.
+            if (filter.HostAnchor)
+            {
+                return anchoredHost is null || !(anchoredHost.Contains('.') || anchoredHost.Contains(':'));
+            }
+
+            if (filter.StartAnchor && filter.Segments.Length > 0)
+            {
+                var first = filter.Segments[0];
+                var scheme = first.IndexOf("://", StringComparison.Ordinal);
+                var host = scheme > 0 ? AnchoredHost([first[(scheme + 3)..]]) : null;
+                return host is null || !(host.Contains('.') || host.Contains(':'));
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The host named at the start of a "||" rule, when the first segment names a whole host.</summary>
+    private static string? AnchoredHost(string[] segments)
+    {
+        if (segments.Length == 0)
+        {
+            return null;
+        }
+
+        var seg = segments[0];
+        var end = seg.IndexOfAny(['^', '/', '?', '|']);
+        if (end < 0)
+        {
+            // "||ads*" continues with a wildcard: the host is not complete.
+            return segments.Length == 1 ? seg : null;
+        }
+
+        return end == 0 ? null : seg[..end];
+    }
+
+    private static int LiteralLength(string[] segments)
+    {
+        var n = 0;
+        foreach (var s in segments)
+        {
+            foreach (var c in s)
+            {
+                if (char.IsAsciiLetterOrDigit(c))
+                {
+                    n++;
+                }
+            }
+        }
+
+        return n;
     }
 
     private static bool IsSchemeOrSeparators(string segment)
