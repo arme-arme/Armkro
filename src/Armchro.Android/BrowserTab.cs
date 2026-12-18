@@ -1,4 +1,4 @@
-﻿using Android.Graphics;
+using Android.Graphics;
 using Android.Webkit;
 using Android.Widget;
 using Armchro.Core.Privacy;
@@ -40,7 +40,7 @@ public sealed class BrowserTab
     public Bitmap? Icon { get; set; }
 
     /// <summary>The YouTube ad script registered on <see cref="View"/> (null: none) and its text.</summary>
-    public AndroidX.WebKit.ScriptHandler? YouTubeScript { get; set; }
+    public AndroidX.WebKit.IScriptHandler? YouTubeScript { get; set; }
 
     public string? YouTubeScriptText { get; set; }
 
