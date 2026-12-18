@@ -63,6 +63,7 @@ public sealed partial class MainActivity : Activity
     {
         base.OnCreate(savedInstanceState);
         _services = MobileServices.Get(FilesDir!.AbsolutePath);
+        _services.SettingsSaved += OnSettingsSaved;
 #if DEBUG
         WebView.SetWebContentsDebuggingEnabled(true);
 #endif
@@ -114,6 +115,7 @@ public sealed partial class MainActivity : Activity
 
     protected override void OnDestroy()
     {
+        _services.SettingsSaved -= OnSettingsSaved;
         if (IsFinishing)
         {
             foreach (var tab in _tabs)

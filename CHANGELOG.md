@@ -17,24 +17,59 @@ security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md
 - **Settings, profiles and sessions read without run-time code generation:** build-time JSON metadata instead of
   System.Text.Json's reflection. Before the window appears, 394 methods are compiled at run time instead of 1,286.
   The files are read and written exactly as before.
-- **Measured so far:** the engine on this PC and on an older Linux machine (i5-2410M), a real phone (Redmi 13: normal
-  start −46% CPU and −20% memory against the released 0.4.0 APK), 258/258 unit tests, 40/41 end-to-end tests (one
-  screen-reading test disturbed by another window; to be rerun) and the four protection lists in the running app.
-  **Not yet run:** the three-round Windows app benchmark and the 3 GB sandbox run, so the first-start window itself
-  has not been re-measured.
-- **YouTube video ads blocked (Windows).** They got through before: YouTube streams them from the same servers as the
-  video and the filter lists stop them with scriptlets, which Armchro skips. A fixed, built-in script now runs only on
-  YouTube's own hosts, removes the ad fields (`adPlacements`, `adSlots`, `playerAds`) from the player data and skips
-  any ad that still starts. On only while ad blocking is on; pausing blocking for YouTube turns it off (unit tested, not yet clicked through in the app). Tested in the
-  app on real YouTube: the unchanged build played a pre-roll ad on the first test video, the new one played the same
-  videos and four in-page video changes with no ad and no anti-adblock message. Android not yet.
+- **0.4.0's first-start regression is gone (measured, three alternating rounds against 0.4.0 on the 2-core
+  laptop, 2026-12-18).** Window visible on the first start of a new data folder 1579 → 1304 ms (−17%), and on the
+  first start after an update 1580 → 1188 ms (−25%); the first start is now within 2% of a normal start (1286 ms),
+  where 0.4.0 needed 22% more. First page after an update 3161 → 2252 ms (−29%). GC pauses until the window shows
+  252 → 73 ms. Normal starts, memory, CPU, sleeping tabs and the low-memory policy: unchanged within run-to-run
+  noise; a few single scenario values moved both ways (for example waking a sleeping tab 44 → 57 ms), see the report.
+  **Not run:** the 3 GB Windows Sandbox run (Windows Sandbox is no longer installed on the PC).
+- **Tests:** 312/312 unit tests and 44/44 end-to-end tests on the final code; the end-to-end test that had been
+  disturbed by the sandbox window passes alone. One older end-to-end test (an address typed while the very first tab
+  is being created) fails about 1 run in 3 on this code and on the unchanged 0.4.1 build alike; not fixed yet.
+- **YouTube video ads blocked (Windows and Android).** They got through before: YouTube streams them from the same
+  servers as the video and the filter lists stop them with scriptlets, which Armchro skips. A fixed, built-in script now
+  runs only on YouTube's own hosts, removes the ad fields (`adPlacements`, `adSlots`, `playerAds`) from the player data
+  and hurries past any ad that still starts (presses Skip, plays it muted at 16x, then restores speed and sound). On only
+  while ad blocking is on. Tested in the Windows app on real YouTube (first version): the unchanged build played a
+  pre-roll ad on the first test video, the new one played the same videos and four in-page video changes with no ad and
+  no anti-adblock message.
+  - Android: the same script, registered as a document-start script limited to YouTube's HTTPS origins
+    (androidx.webkit `AddDocumentStartJavaScript`; new dependency `Xamarin.AndroidX.WebKit`). WebView versions
+    without that feature get it when a YouTube page starts loading (top frame only). Not yet tested on a phone.
+  - Fixed after a code review (both platforms): the fallback no longer seeks to the end of the video, which skipped
+    the real video when an ad is stitched into the same stream; and pausing blocking now follows the site of the page
+    in the tab, as network blocking does, not the site of the frame (a YouTube video embedded in a paused site is left
+    alone; one embedded elsewhere is cleaned even if youtube.com is paused). Checked with unit tests and a Node.js run
+    of the script against simulated pages, not yet clicked through in the app.
 - **Security (Windows): "Continue to the site" on the dangerous-site warning only works for the address Armchro
   blocked in that tab.** Before, a web page could open its own copy of the warning page (or a server could redirect a
   navigation started from the new tab page to the internal action address) and switch the malicious-site protection
-  off for any address after one click. Internal actions are no longer accepted during a redirect. Compiled and unit
-  tested on Linux; **not yet run in the Windows app or the end-to-end tests.**
+  off for any address after one click. Internal actions are no longer accepted during a redirect.
+- **Security fixes from the code review of 2026-12-18** (unit and end-to-end tested on Windows):
+  - Armchro's own pages (new tab page, warning page) get a secret per tab in the address fragment, and actions
+    without it are ignored; web pages can no longer open them or drive them. Before, any page could show its own
+    text on the warning page under "armchro://warning" (reproduced on the old build by the new end-to-end test). The
+    reported attack of an opener pressing "Continue" in its pop-up did not reproduce on the old build, so for that
+    one the secret is defence in depth.
+  - A dangerous-site block can only be undone by an exception from a dangerous-site list. Before, an EasyList
+    exception (`@@||cloud.google.com^$~third-party`) let listed phishing URLs on storage.cloud.google.com through.
+  - Addresses with a dot after the host (`https://phish.example./`) or an IPv4-mapped IPv6 address are also checked
+    as the plain host; before they got past every list. The address as written is still checked, so no block is lost.
+  - List lines that would switch filtering off everywhere (`@@|https://$document`, `@@||com^$all`, `@@ttp`) or, in a
+    dangerous-site list, block unrelated sites (`ht`, `com`) are refused. The real lists of 2026-12-04 build exactly
+    the same 299,848 rules as before and block the same 30,391 of 72,000 test requests; matching takes about the same
+    time (2.5–3.0 µs per request, within noise).
+  - Restoring a settings backup lists every protection it would weaken (dangerous-site blocking, Defender scan,
+    Mark-of-the-Web, tracking prevention, search engine, download folder, paused sites, own filter rules, ...) and
+    keeps the current values unless the user chooses to apply them; a backup can no longer point the background image
+    at a file outside the profile.
+- **Fixed: pop-ups opened by pages** (`window.open`, links with `target=_blank`) showed the new tab page instead of the
+  page they were opened for: the new tab was activated before its engine existed.
+- **Android build fixed:** the YouTube script's handle type is `IScriptHandler` in the .NET binding (the PR did not
+  compile). APK 0.4.1+src.76629c10e4e9 built and signed; not yet installed on the phone.
 - **Security (Android): no device-to-device transfer of browsing data** on Android 12+ (`dataExtractionRules`
-  exclude everything; `allowBackup="false"` alone no longer covers it). **Not yet built or tested on a phone.**
+  exclude everything; `allowBackup="false"` alone no longer covers it). Built into the APK; **not yet tested on a phone.**
 - Repository: GPLv3 license (`LICENSE`, `THIRD-PARTY-NOTICES.md`), `SECURITY.md`, a safety section in the README, Dependabot and a CI build for pull requests; personal
   paths removed from benchmark files; `.gitignore` covers more key and secret files.
 - Investigated and not changed, with the measurements in the report: the main window's XAML (later windows take

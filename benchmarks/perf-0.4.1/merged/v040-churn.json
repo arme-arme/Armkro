@@ -1,0 +1,75 @@
+﻿{
+    "iterations":  100,
+    "seconds":  53.4,
+    "openLoadCloseMedianMs":  482,
+    "points":  [
+                   {
+                       "iteration":  0,
+                       "processes":  8,
+                       "privateMB":  340.9,
+                       "uiPrivateMB":  78.3,
+                       "uiHandles":  669,
+                       "uiGdi":  23,
+                       "uiUser":  39
+                   },
+                   {
+                       "iteration":  20,
+                       "processes":  8,
+                       "privateMB":  459.2,
+                       "uiPrivateMB":  80.5,
+                       "uiHandles":  663,
+                       "uiGdi":  23,
+                       "uiUser":  42
+                   },
+                   {
+                       "iteration":  40,
+                       "processes":  8,
+                       "privateMB":  479.5,
+                       "uiPrivateMB":  85.8,
+                       "uiHandles":  666,
+                       "uiGdi":  23,
+                       "uiUser":  43
+                   },
+                   {
+                       "iteration":  60,
+                       "processes":  8,
+                       "privateMB":  474.4,
+                       "uiPrivateMB":  82.9,
+                       "uiHandles":  666,
+                       "uiGdi":  23,
+                       "uiUser":  43
+                   },
+                   {
+                       "iteration":  80,
+                       "processes":  8,
+                       "privateMB":  473.5,
+                       "uiPrivateMB":  83.3,
+                       "uiHandles":  664,
+                       "uiGdi":  23,
+                       "uiUser":  43
+                   },
+                   {
+                       "iteration":  100,
+                       "processes":  8,
+                       "privateMB":  469.6,
+                       "uiPrivateMB":  83.7,
+                       "uiHandles":  665,
+                       "uiGdi":  23,
+                       "uiUser":  43
+                   },
+                   {
+                       "iteration":  101,
+                       "processes":  8,
+                       "privateMB":  374.3,
+                       "uiPrivateMB":  84.1,
+                       "uiHandles":  653,
+                       "uiGdi":  23,
+                       "uiUser":  37
+                   }
+               ],
+    "durationSeconds":  103,
+    "label":  "v040",
+    "machine":  "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+    "finished":  "2026-12-18T18:47:33",
+    "rounds":  3
+}

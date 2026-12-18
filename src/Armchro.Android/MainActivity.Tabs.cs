@@ -88,6 +88,7 @@ public sealed partial class MainActivity
         view.SetDownloadListener(new TabDownloadListener(this, tab));
         view.SetFindListener(new FindListener((active, count, done) => OnFindResult(tab, active, count, done)));
         view.LongClick += (_, e) => e.Handled = OnWebViewLongClick(tab);
+        ResetYouTubeScript(tab);
     }
 
     /// <summary>
@@ -304,6 +305,7 @@ public sealed partial class MainActivity
         tab.IsNewTabPage = false;
         tab.Url = url;
         UpdatePageBackground(tab);
+        UpdateYouTubeScript(tab);
         tab.View.LoadUrl(url);
         if (tab == _active)
         {
@@ -453,6 +455,8 @@ public sealed partial class MainActivity
         SetTabUrl(tab, url);
         UpdatePageBackground(tab);
         tab.Icon = favicon;
+        UpdateYouTubeScript(tab); // picks up filter list updates for the next document
+        RunYouTubeScriptFallback(tab, url);
         StyleChip(tab);
         if (tab == _active)
         {

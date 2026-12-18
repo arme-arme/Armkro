@@ -23,7 +23,7 @@ public class YouTubeAdsTests
     {
         var script = YouTubeAds.BuildScript([]);
         Assert.Contains("['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com'].includes(h)", script);
-        Assert.Contains("[].includes(h)", script); // nothing paused
+        Assert.Contains("[].some(", script); // nothing paused
         Assert.Contains("const K=['adPlacements','adSlots','playerAds'];", script);
         Assert.DoesNotContain("__HOSTS__", script);
         Assert.DoesNotContain("__PAUSED__", script);
@@ -31,10 +31,33 @@ public class YouTubeAdsTests
     }
 
     [Fact]
-    public void PausedHostsAreEmbeddedAndUnknownNamesAreDropped()
+    public void PauseIsDecidedByThePageInTheTabNotByTheFrame()
     {
-        var script = YouTubeAds.BuildScript(["WWW.YouTube.com", "m.youtube.com", "evil'];alert(1);//"]);
-        Assert.Contains("['www.youtube.com','m.youtube.com'].includes(h)", script);
-        Assert.DoesNotContain("alert", script);
+        var script = YouTubeAds.BuildScript([]);
+        Assert.Contains("location.ancestorOrigins", script);
+        Assert.Contains("a[a.length-1]", script); // the top frame's origin
     }
+
+    [Fact]
+    public void SkipFallbackNeverSeeks()
+    {
+        // An ad stitched into the video's own stream would make a seek to the end skip the real video.
+        var script = YouTubeAds.BuildScript([]);
+        Assert.DoesNotContain("currentTime", script);
+        Assert.DoesNotContain("fastSeek", script);
+        Assert.Contains("playbackRate=16", script);
+    }
+
+    [Fact]
+    public void PausedSitesAreEmbeddedAndAnythingThatIsNotAHostNameIsDropped()
+    {
+        var script = YouTubeAds.BuildScript(["Example.COM", "www.youtube.com", "example.com", "evil'];alert(1);//", "a b.com", "</script>", ""]);
+        Assert.Contains("['example.com','www.youtube.com'].some(", script);
+        Assert.DoesNotContain("alert", script);
+        Assert.DoesNotContain("</script>", script);
+    }
+
+    [Fact]
+    public void AndroidOriginRulesCoverExactlyTheYouTubeHostsOverHttps()
+        => Assert.Equal(YouTubeAds.Hosts.Select(h => "https://" + h), YouTubeAds.OriginRules);
 }

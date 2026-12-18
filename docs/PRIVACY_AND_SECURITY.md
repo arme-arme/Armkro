@@ -33,12 +33,17 @@ leave your PC unless you export them.
 - Skipped on purpose (they could block more than intended if partially implemented): regular-expression
   rules, `$redirect`, `$csp`, `$removeparam`, `$popup`, scriptlets (`##+js`) and procedural cosmetic
   filters. The number of skipped lines is shown in the log.
-- YouTube video ads (Windows): network rules cannot stop them (they come from the same servers as the video), so
-  Armchro has one fixed, built-in script instead of list scriptlets. It runs only on YouTube's own hosts
+- YouTube video ads (Windows and Android): network rules cannot stop them (they come from the same servers as the
+  video), so Armchro has one fixed, built-in script instead of list scriptlets. It runs only on YouTube's own hosts
   (youtube.com, m., music., youtube-nocookie.com), removes the `adPlacements`, `adSlots` and `playerAds` fields from
-  the player data, and skips an ad that still starts. It is on when ad blocking is on, and off on YouTube when you
-  pause blocking for it. It sends nothing and gives the page no channel to the browser. YouTube changes often, so this
-  may need updates; feed and banner ads on YouTube still rely on the lists' element-hiding rules. Not yet on Android.
+  the player data, and hurries past an ad that still starts (Skip button, muted 16x playback; it never seeks). It is on
+  when ad blocking is on. Pausing blocking for a site follows the page in the tab: a YouTube video embedded in a paused
+  site is left alone. In a frame the script learns the page from `location.ancestorOrigins`; when the browser hides it
+  the script acts (it never turns blocking off on a missing answer). Rule-based whole-page exceptions are honoured for
+  YouTube's own pages only. It sends nothing and gives the page no channel to the browser. On Android it is a
+  document-start script limited to YouTube's HTTPS origins; very old WebView versions get it slightly later, in the top
+  frame only. YouTube changes often, so this may need updates; feed and banner ads on YouTube still rely on the lists'
+  element-hiding rules.
 - Page navigations you start are never blocked by ad rules; only the malicious-site lists can stop a page,
   and then with a warning you can read and bypass.
 - Pausing blocking for a site never disables malicious-site protection.

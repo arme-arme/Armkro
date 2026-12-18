@@ -66,6 +66,9 @@ public sealed class MobileServices
 
     public bool BlockThirdPartyCookies => Settings.Privacy.TrackingPrevention == TrackingPreventionLevel.Strict;
 
+    /// <summary>Raised after every settings change is saved (the tabs then refresh their YouTube ad script).</summary>
+    public event EventHandler? SettingsSaved;
+
     public void SaveSettings()
     {
         try
@@ -76,6 +79,8 @@ public sealed class MobileServices
         {
             Log.Error("Could not save settings.", ex);
         }
+
+        SettingsSaved?.Invoke(this, EventArgs.Empty);
     }
 
     public void SaveAppSettings()
@@ -174,6 +179,23 @@ public sealed class MobileServices
         }
 
         return mask | CategoryMask.Custom;
+    }
+
+    /// <summary>
+    /// The built-in YouTube ad script (see <see cref="YouTubeAds"/>; the same script as on Windows), or null when ad
+    /// blocking is off. Paused sites: the user's allowlist and YouTube hosts a rule excepts as a whole document; the
+    /// script checks them against the page in the tab, not against the frame it runs in.
+    /// </summary>
+    public string? YouTubeAdScript()
+    {
+        var p = Settings.Privacy;
+        if (!p.BlockingEnabled || !p.BlockAds)
+        {
+            return null;
+        }
+
+        var paused = p.AllowlistedSites.Concat(YouTubeAds.Hosts.Where(h => (PageExceptions("https://" + h + "/") & PageExceptionFlags.Document) != 0));
+        return YouTubeAds.BuildScript(paused);
     }
 
     public PageExceptionFlags PageExceptions(string url)

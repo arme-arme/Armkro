@@ -10,8 +10,10 @@ blocker, the neon themes and see-through or invisible tabs. See [docs/ANDROID.md
 **0.3.0** (security and reliability release) is still the current release. See [CHANGELOG.md](CHANGELOG.md) and
 the test report [docs/SECURITY_TESTING_0.3.0.md](docs/SECURITY_TESTING_0.3.0.md). The Windows source code already
 contains the 0.4.0 performance work (a faster ad blocker, a compiled filter cache, less memory in Armchro's own
-process; measured in [docs/PERFORMANCE_0.4.0.md](docs/PERFORMANCE_0.4.0.md)), but no Windows 0.4.0 package has been
-built or tested in Windows Sandbox yet.
+process; measured in [docs/PERFORMANCE_0.4.0.md](docs/PERFORMANCE_0.4.0.md)) and the 0.4.1 work in progress (the
+first start is as fast as a normal one again, plus security fixes; measured in
+[docs/PERFORMANCE_0.4.1.md](docs/PERFORMANCE_0.4.1.md)). 0.4.1 has been built and tested on the developer's PC
+(unsigned) but not released, and not yet tested in Windows Sandbox.
 
 ## Features
 
@@ -80,6 +82,7 @@ Requires the .NET 10 SDK. The Android app also needs the .NET `android` workload
 - [Release-readiness report 0.3.0](docs/RELEASE_READINESS_0.3.0.md) (tested and untested areas, open issues, build identifier)
 - [Performance investigation and measurements](docs/PERFORMANCE.md) (0.2.0)
 - [Performance work for 0.4.0](docs/PERFORMANCE_0.4.0.md) (0.3.0 versus 0.4.0 under identical conditions; Windows 0.4.0 not yet released)
+- [Performance work for 0.4.1](docs/PERFORMANCE_0.4.1.md) (0.4.0 versus 0.4.1, three rounds; the first-start regression is gone)
 - [Roadmap and known limitations](docs/ROADMAP.md)
 - [Version history](CHANGELOG.md)
 
