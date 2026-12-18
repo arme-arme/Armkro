@@ -1243,7 +1243,10 @@ public partial class MainWindow
         try
         {
             var background = (NativeMethods.CurrentModifiers() & ModifierKeys.Control) != 0;
-            var newTab = CreateTab(null, activate: !background, opener: tab, loadNow: false);
+            // Activate only after the engine exists: activating first started a normal load of the new tab page in
+            // it, so the engine was not ready here, the pop-up lost its address and opener, and showed the new tab
+            // page instead (measured with the end-to-end test WarningPageTests).
+            var newTab = CreateTab(null, activate: false, opener: tab, loadNow: false);
             newTab.Title = uri;
             await EnsureWebViewAsync(newTab, navigate: false);
             if (newTab.WebView.LiveCore() is { } newCore)
@@ -1252,6 +1255,10 @@ public partial class MainWindow
             }
 
             e.Handled = true;
+            if (!background && Tabs.Contains(newTab))
+            {
+                ActivateTab(newTab);
+            }
         }
         catch (Exception ex)
         {
