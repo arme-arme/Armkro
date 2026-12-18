@@ -22,12 +22,21 @@ security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md
   screen-reading test disturbed by another window; to be rerun) and the four protection lists in the running app.
   **Not yet run:** the three-round Windows app benchmark and the 3 GB sandbox run, so the first-start window itself
   has not been re-measured.
-- **YouTube video ads blocked (Windows).** They got through before: YouTube streams them from the same servers as the
-  video and the filter lists stop them with scriptlets, which Armchro skips. A fixed, built-in script now runs only on
-  YouTube's own hosts, removes the ad fields (`adPlacements`, `adSlots`, `playerAds`) from the player data and skips
-  any ad that still starts. On only while ad blocking is on; pausing blocking for YouTube turns it off (unit tested, not yet clicked through in the app). Tested in the
-  app on real YouTube: the unchanged build played a pre-roll ad on the first test video, the new one played the same
-  videos and four in-page video changes with no ad and no anti-adblock message. Android not yet.
+- **YouTube video ads blocked (Windows and Android).** They got through before: YouTube streams them from the same
+  servers as the video and the filter lists stop them with scriptlets, which Armchro skips. A fixed, built-in script now
+  runs only on YouTube's own hosts, removes the ad fields (`adPlacements`, `adSlots`, `playerAds`) from the player data
+  and hurries past any ad that still starts (presses Skip, plays it muted at 16x, then restores speed and sound). On only
+  while ad blocking is on. Tested in the Windows app on real YouTube (first version): the unchanged build played a
+  pre-roll ad on the first test video, the new one played the same videos and four in-page video changes with no ad and
+  no anti-adblock message.
+  - Android: the same script, registered as a document-start script limited to YouTube's HTTPS origins
+    (androidx.webkit `AddDocumentStartJavaScript`; new dependency `Xamarin.AndroidX.WebKit`). WebView versions
+    without that feature get it when a YouTube page starts loading (top frame only). Not yet tested on a phone.
+  - Fixed after a code review (both platforms): the fallback no longer seeks to the end of the video, which skipped
+    the real video when an ad is stitched into the same stream; and pausing blocking now follows the site of the page
+    in the tab, as network blocking does, not the site of the frame (a YouTube video embedded in a paused site is left
+    alone; one embedded elsewhere is cleaned even if youtube.com is paused). Checked with unit tests and a Node.js run
+    of the script against simulated pages, not yet clicked through in the app.
 - **Security (Windows): "Continue to the site" on the dangerous-site warning only works for the address Armchro
   blocked in that tab.** Before, a web page could open its own copy of the warning page (or a server could redirect a
   navigation started from the new tab page to the internal action address) and switch the malicious-site protection

@@ -39,6 +39,11 @@ public sealed class BrowserTab
 
     public Bitmap? Icon { get; set; }
 
+    /// <summary>The YouTube ad script registered on <see cref="View"/> (null: none) and its text.</summary>
+    public AndroidX.WebKit.ScriptHandler? YouTubeScript { get; set; }
+
+    public string? YouTubeScriptText { get; set; }
+
     /// <summary>Host of the page shown in the tab; read on WebView's network thread.</summary>
     public string? PageHost
     {

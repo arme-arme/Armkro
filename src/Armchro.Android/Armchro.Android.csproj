@@ -28,6 +28,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- androidx.webkit: WebViewCompat.AddDocumentStartJavaScript for the built-in YouTube ad script. -->
+    <PackageReference Include="Xamarin.AndroidX.WebKit" Version="1.18.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Armchro.Core\Armchro.Core.csproj" />
     <!-- Keep all of Armchro.Core: it is used through reflection (JSON) and is small. -->
     <TrimmerRootAssembly Include="Armchro.Core" RootMode="All" />
