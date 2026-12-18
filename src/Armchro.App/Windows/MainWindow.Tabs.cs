@@ -681,6 +681,45 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Registers, replaces or removes the built-in YouTube ad script so it matches the current settings.</summary>
+    private async void UpdateYouTubeScript(BrowserTab tab, CoreWebView2 core)
+    {
+        var wanted = _blocker.YouTubeAdScript();
+        if (wanted == tab.YouTubeScriptText)
+        {
+            return;
+        }
+
+        var old = tab.YouTubeScriptId;
+        tab.YouTubeScriptText = wanted;
+        tab.YouTubeScriptId = null;
+        try
+        {
+            if (old is not null)
+            {
+                core.RemoveScriptToExecuteOnDocumentCreated(old);
+            }
+
+            if (wanted is not null)
+            {
+                var id = await core.AddScriptToExecuteOnDocumentCreatedAsync(wanted);
+                if (tab.YouTubeScriptText == wanted)
+                {
+                    tab.YouTubeScriptId = id;
+                }
+                else
+                {
+                    core.RemoveScriptToExecuteOnDocumentCreated(id); // settings changed again meanwhile
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            tab.YouTubeScriptText = null;
+            Log.Warn("Could not update the YouTube ad script.", ex);
+        }
+    }
+
     private void ConfigureWebView(BrowserTab tab, WebView2 webView)
     {
         var core = webView.LiveCore()!; // checked by the caller
@@ -698,6 +737,7 @@ public partial class MainWindow
         s.IsWebMessageEnabled = false; // pages never get a channel to the browser
         ApplyEngineSettings(core);
         UpdateGpcScript(tab, core);
+        UpdateYouTubeScript(tab, core);
 
         core.SetVirtualHostNameToFolderMapping(WebAssets.Host, Context.WebDirectory, CoreWebView2HostResourceAccessKind.Deny);
 

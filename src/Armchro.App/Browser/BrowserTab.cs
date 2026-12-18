@@ -67,6 +67,11 @@ public sealed class BrowserTab : ObservableObject
     /// <summary>Id of the document-start script that exposes navigator.globalPrivacyControl.</summary>
     public string? GpcScriptId { get; set; }
 
+    /// <summary>Id and text of the document-start YouTube ad script currently registered for this tab (null: none).</summary>
+    public string? YouTubeScriptId { get; set; }
+
+    public string? YouTubeScriptText { get; set; }
+
     public DateTime LastActivated { get; set; } = DateTime.Now;
 
     public BrowserTab? Opener { get; set; }

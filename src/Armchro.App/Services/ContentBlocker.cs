@@ -251,6 +251,23 @@ public sealed class ContentBlocker
         return css + custom;
     }
 
+    /// <summary>
+    /// The built-in YouTube ad script (see <see cref="YouTubeAds"/>), or null when ad blocking is off. YouTube hosts the
+    /// user allowlisted, or that a rule excepts as a whole document, are passed to the script, which then leaves them alone.
+    /// </summary>
+    public string? YouTubeAdScript()
+    {
+        var p = _context.Settings.Privacy;
+        if (!p.BlockingEnabled || !p.BlockAds)
+        {
+            return null;
+        }
+
+        var paused = YouTubeAds.Hosts.Where(h => DomainUtils.SiteListContains(p.AllowlistedSites, h)
+            || ((_context.Filters.Engine.GetPageExceptions("https://" + h + "/") | _context.CustomEngine.GetPageExceptions("https://" + h + "/")) & PageExceptionFlags.Document) != 0);
+        return YouTubeAds.BuildScript(paused);
+    }
+
     public static bool IsBlockedResponse(string? reason) => reason == BlockedReason;
 
     private static bool IsTopLevel(BrowserTab tab, string uri)

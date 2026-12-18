@@ -22,6 +22,12 @@ security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md
   screen-reading test disturbed by another window; to be rerun) and the four protection lists in the running app.
   **Not yet run:** the three-round Windows app benchmark and the 3 GB sandbox run, so the first-start window itself
   has not been re-measured.
+- **YouTube video ads blocked (Windows).** They got through before: YouTube streams them from the same servers as the
+  video and the filter lists stop them with scriptlets, which Armchro skips. A fixed, built-in script now runs only on
+  YouTube's own hosts, removes the ad fields (`adPlacements`, `adSlots`, `playerAds`) from the player data and skips
+  any ad that still starts. On only while ad blocking is on; pausing blocking for YouTube turns it off (unit tested, not yet clicked through in the app). Tested in the
+  app on real YouTube: the unchanged build played a pre-roll ad on the first test video, the new one played the same
+  videos and four in-page video changes with no ad and no anti-adblock message. Android not yet.
 - **Security (Windows): "Continue to the site" on the dangerous-site warning only works for the address Armchro
   blocked in that tab.** Before, a web page could open its own copy of the warning page (or a server could redirect a
   navigation started from the new tab page to the internal action address) and switch the malicious-site protection

@@ -332,6 +332,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 _blocker.OnPageCommitted(tab, tab.Url);
             }
+
+            if (tab.WebView?.LiveCore() is { } live)
+            {
+                UpdateYouTubeScript(tab, live);
+            }
         }
 
         UpdateToolbar();

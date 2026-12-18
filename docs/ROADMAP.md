@@ -14,7 +14,7 @@ not offer controls for them.
 | Code-signed installer (MSIX/MSI) | The release is an unsigned exe plus a per-user PowerShell installer; Windows SmartScreen may warn. |
 | Sync between PCs | Use Settings → Backup and restore to move settings and bookmarks. |
 | Dragging tabs between windows | Tabs can be reordered within a window. |
-| Regex filter rules, scriptlets, redirect rules | Skipped by the filter engine (see PRIVACY_AND_SECURITY.md). |
+| Regex filter rules, scriptlets, redirect rules | Skipped by the filter engine (see PRIVACY_AND_SECURITY.md). YouTube video ads are handled by a built-in script instead (Windows; Android not yet). |
 | Public Suffix List | Third-party detection uses a built-in list of common multi-label suffixes. |
 
 ## Android (0.4.0 test release)
