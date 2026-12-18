@@ -1,0 +1,74 @@
+{
+  "iterations": 100,
+  "seconds": 52.3,
+  "openLoadCloseMedianMs": 481.6,
+  "points": [
+    {
+      "iteration": 0,
+      "processes": 8,
+      "privateMB": 333.6,
+      "uiPrivateMB": 71.3,
+      "uiHandles": 664,
+      "uiGdi": 23,
+      "uiUser": 40
+    },
+    {
+      "iteration": 20,
+      "processes": 8,
+      "privateMB": 456.7,
+      "uiPrivateMB": 72.9,
+      "uiHandles": 670,
+      "uiGdi": 23,
+      "uiUser": 43
+    },
+    {
+      "iteration": 40,
+      "processes": 8,
+      "privateMB": 465.2,
+      "uiPrivateMB": 77.7,
+      "uiHandles": 661,
+      "uiGdi": 23,
+      "uiUser": 43
+    },
+    {
+      "iteration": 60,
+      "processes": 8,
+      "privateMB": 460.1,
+      "uiPrivateMB": 76.8,
+      "uiHandles": 662,
+      "uiGdi": 23,
+      "uiUser": 43
+    },
+    {
+      "iteration": 80,
+      "processes": 8,
+      "privateMB": 456.5,
+      "uiPrivateMB": 77.1,
+      "uiHandles": 662,
+      "uiGdi": 23,
+      "uiUser": 42
+    },
+    {
+      "iteration": 100,
+      "processes": 8,
+      "privateMB": 458.9,
+      "uiPrivateMB": 77.1,
+      "uiHandles": 657,
+      "uiGdi": 23,
+      "uiUser": 43
+    },
+    {
+      "iteration": 101,
+      "processes": 8,
+      "privateMB": 366,
+      "uiPrivateMB": 77.6,
+      "uiHandles": 649,
+      "uiGdi": 23,
+      "uiUser": 37
+    }
+  ],
+  "durationSeconds": 102,
+  "label": "v041",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-18T23:29:13"
+}

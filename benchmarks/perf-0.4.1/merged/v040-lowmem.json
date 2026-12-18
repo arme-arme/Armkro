@@ -1,0 +1,131 @@
+﻿{
+    "before":  {
+                   "Name":  "8 tabs, normal",
+                   "Processes":  15,
+                   "PrivateMB":  885.2,
+                   "WorkingSetMB":  870.4,
+                   "PrivateWorkingSetMB":  380.4,
+                   "UiPrivateMB":  78.8,
+                   "UiWorkingSetMB":  160.4,
+                   "UiHandles":  720,
+                   "UiThreads":  24,
+                   "UiGdi":  23,
+                   "UiUser":  64,
+                   "CpuPercent":  0.738,
+                   "UiCpuPercent":  0,
+                   "UiMainThreadPercentOfOneCpu":  0,
+                   "UiOtherThreadsPercentOfOneCpu":  0,
+                   "CpuSeconds":  20,
+                   "ByRole":  {
+                                  "ui":  {
+                                             "Count":  1,
+                                             "PrivateMB":  78.8,
+                                             "WorkingSetMB":  160.4,
+                                             "CpuPercent":  0
+                                         },
+                                  "browser":  {
+                                                  "Count":  1,
+                                                  "PrivateMB":  81.9,
+                                                  "WorkingSetMB":  161.6,
+                                                  "CpuPercent":  0.117
+                                              },
+                                  "crashpad":  {
+                                                   "Count":  1,
+                                                   "PrivateMB":  3,
+                                                   "WorkingSetMB":  14.6,
+                                                   "CpuPercent":  0
+                                               },
+                                  "gpu":  {
+                                              "Count":  1,
+                                              "PrivateMB":  300.8,
+                                              "WorkingSetMB":  164.1,
+                                              "CpuPercent":  0.155
+                                          },
+                                  "utility":  {
+                                                  "Count":  2,
+                                                  "PrivateMB":  25.7,
+                                                  "WorkingSetMB":  57.8,
+                                                  "CpuPercent":  0
+                                              },
+                                  "renderer":  {
+                                                   "Count":  9,
+                                                   "PrivateMB":  397.2,
+                                                   "WorkingSetMB":  312,
+                                                   "CpuPercent":  0.466
+                                               }
+                              }
+               },
+    "after":  {
+                  "Name":  "8 tabs, under memory pressure",
+                  "Processes":  8,
+                  "PrivateMB":  368.8,
+                  "WorkingSetMB":  579.2,
+                  "PrivateWorkingSetMB":  219.5,
+                  "UiPrivateMB":  78.8,
+                  "UiWorkingSetMB":  160.8,
+                  "UiHandles":  667,
+                  "UiThreads":  16,
+                  "UiGdi":  23,
+                  "UiUser":  39,
+                  "CpuPercent":  1.284,
+                  "UiCpuPercent":  0.019,
+                  "UiMainThreadPercentOfOneCpu":  0,
+                  "UiOtherThreadsPercentOfOneCpu":  0,
+                  "CpuSeconds":  20,
+                  "ByRole":  {
+                                 "ui":  {
+                                            "Count":  1,
+                                            "PrivateMB":  78.8,
+                                            "WorkingSetMB":  160.8,
+                                            "CpuPercent":  0.019
+                                        },
+                                 "browser":  {
+                                                 "Count":  1,
+                                                 "PrivateMB":  70,
+                                                 "WorkingSetMB":  151.6,
+                                                 "CpuPercent":  0.739
+                                             },
+                                 "crashpad":  {
+                                                  "Count":  1,
+                                                  "PrivateMB":  2.8,
+                                                  "WorkingSetMB":  9.9,
+                                                  "CpuPercent":  0
+                                              },
+                                 "gpu":  {
+                                             "Count":  1,
+                                             "PrivateMB":  106.7,
+                                             "WorkingSetMB":  88.4,
+                                             "CpuPercent":  0.156
+                                         },
+                                 "utility":  {
+                                                 "Count":  2,
+                                                 "PrivateMB":  25.8,
+                                                 "WorkingSetMB":  59.2,
+                                                 "CpuPercent":  0.175
+                                             },
+                                 "renderer":  {
+                                                  "Count":  2,
+                                                  "PrivateMB":  76.5,
+                                                  "WorkingSetMB":  104,
+                                                  "CpuPercent":  0.214
+                                              }
+                             }
+              },
+    "policyChecks":  7,
+    "lifecycles":  [
+                       "Unloaded",
+                       "Unloaded",
+                       "Unloaded",
+                       "Unloaded",
+                       "Unloaded",
+                       "Unloaded",
+                       "Unloaded",
+                       "Live"
+                   ],
+    "freedPrivateMB":  524.9,
+    "durationSeconds":  81,
+    "label":  "v040",
+    "machine":  "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+    "finished":  "2026-12-18T18:45:53",
+    "rounds":  3
+}

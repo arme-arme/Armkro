@@ -1,0 +1,300 @@
+{
+  "idleOneTab": {
+    "Name": "idle, 1 tab",
+    "Processes": 8,
+    "PrivateMB": 320.7,
+    "WorkingSetMB": 552.3,
+    "PrivateWorkingSetMB": 183.8,
+    "UiPrivateMB": 69.5,
+    "UiWorkingSetMB": 151.6,
+    "UiHandles": 651,
+    "UiThreads": 15,
+    "UiGdi": 23,
+    "UiUser": 36,
+    "CpuPercent": 0.474,
+    "UiCpuPercent": 0.052,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 60,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 69.5,
+        "WorkingSetMB": 151.6,
+        "CpuPercent": 0.052
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 47.2,
+        "WorkingSetMB": 127.4,
+        "CpuPercent": 0.292
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 2.8,
+        "WorkingSetMB": 9.9,
+        "CpuPercent": 0
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 113.5,
+        "WorkingSetMB": 84.9,
+        "CpuPercent": 0.026
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 23.8,
+        "WorkingSetMB": 55.8,
+        "CpuPercent": 0.019
+      },
+      "renderer": {
+        "Count": 2,
+        "PrivateMB": 63.9,
+        "WorkingSetMB": 122.8,
+        "CpuPercent": 0.084
+      }
+    }
+  },
+  "browsing": {
+    "uiMainThreadPercentOfOneCpu": 15.95,
+    "uiOtherThreadsPercentOfOneCpu": 34.97,
+    "uiHandlers": {
+      "engine: WebResourceRequested": {
+        "count": 150,
+        "totalMs": 10.53,
+        "maxMs": 0.83
+      },
+      "engine: NavigationCompleted": {
+        "count": 10,
+        "totalMs": 8.95,
+        "maxMs": 1.02
+      },
+      "engine: DocumentTitleChanged": {
+        "count": 10,
+        "totalMs": 5.52,
+        "maxMs": 0.63
+      },
+      "engine: SourceChanged": {
+        "count": 10,
+        "totalMs": 5.46,
+        "maxMs": 1.01
+      },
+      "database: history visit": {
+        "count": 10,
+        "totalMs": 5.09,
+        "maxMs": 0.66
+      },
+      "engine: NavigationStarting": {
+        "count": 10,
+        "totalMs": 3.45,
+        "maxMs": 0.42
+      },
+      "blocked request: shield and statistics": {
+        "count": 40,
+        "totalMs": 1.43,
+        "maxMs": 0.3
+      },
+      "database: history title": {
+        "count": 10,
+        "totalMs": 1.29,
+        "maxMs": 0.15
+      },
+      "engine: ContentLoading": {
+        "count": 10,
+        "totalMs": 0.64,
+        "maxMs": 0.08
+      },
+      "engine: DOMContentLoaded (element hiding)": {
+        "count": 10,
+        "totalMs": 0.33,
+        "maxMs": 0.08
+      },
+      "engine: HistoryChanged": {
+        "count": 10,
+        "totalMs": 0.06,
+        "maxMs": 0.01
+      }
+    },
+    "navigations": 10,
+    "seconds": 2.5,
+    "navigationMedianMs": 203.8,
+    "navigationP95Ms": 617.7,
+    "cpuPercent": 39.57,
+    "uiCpuPercent": 12.73,
+    "cpuByRole": {
+      "ui": 12.73,
+      "browser": 8.435,
+      "crashpad": 0,
+      "gpu": 0.46,
+      "utility": 2.761,
+      "renderer": 15.184
+    }
+  },
+  "download200MB": {
+    "uiMainThreadPercentOfOneCpu": 0.63,
+    "uiOtherThreadsPercentOfOneCpu": 11.26,
+    "uiHandlers": {
+      "session save": {
+        "count": 1,
+        "totalMs": 2.6,
+        "maxMs": 2.6
+      },
+      "engine: NavigationCompleted": {
+        "count": 1,
+        "totalMs": 1.73,
+        "maxMs": 1.73
+      },
+      "engine: WebResourceRequested": {
+        "count": 2,
+        "totalMs": 0.12,
+        "maxMs": 0.08
+      },
+      "engine: NavigationStarting": {
+        "count": 1,
+        "totalMs": 0.09,
+        "maxMs": 0.09
+      },
+      "blocked request: shield and statistics": {
+        "count": 1,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    },
+    "seconds": 14.8,
+    "cpuPercent": 3.551,
+    "uiCpuPercent": 2.973,
+    "cpuByRole": {
+      "ui": 2.973,
+      "browser": 0.447,
+      "crashpad": 0,
+      "gpu": 0.105,
+      "utility": 0,
+      "renderer": 0.026
+    }
+  },
+  "tabSwitching": {
+    "uiMainThreadPercentOfOneCpu": 4.68,
+    "uiOtherThreadsPercentOfOneCpu": 4.68,
+    "switches": 40,
+    "medianMs": 30.4,
+    "p95Ms": 43.3,
+    "cpuPercent": 8.931,
+    "uiCpuPercent": 2.341
+  },
+  "animationVisible": {
+    "Name": "animation, visible",
+    "Processes": 7,
+    "PrivateMB": 302.6,
+    "WorkingSetMB": 521.6,
+    "PrivateWorkingSetMB": 189.5,
+    "UiPrivateMB": 75.6,
+    "UiWorkingSetMB": 156.1,
+    "UiHandles": 641,
+    "UiThreads": 17,
+    "UiGdi": 23,
+    "UiUser": 34,
+    "CpuPercent": 6.819,
+    "UiCpuPercent": 0.039,
+    "UiMainThreadPercentOfOneCpu": 0.16,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 75.6,
+        "WorkingSetMB": 156.1,
+        "CpuPercent": 0.039
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 45.7,
+        "WorkingSetMB": 124.3,
+        "CpuPercent": 0.058
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 2.2,
+        "WorkingSetMB": 7.6,
+        "CpuPercent": 0
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 94.5,
+        "WorkingSetMB": 86,
+        "CpuPercent": 2.7
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 23.1,
+        "WorkingSetMB": 55.8,
+        "CpuPercent": 0
+      },
+      "renderer": {
+        "Count": 1,
+        "PrivateMB": 61.5,
+        "WorkingSetMB": 91.8,
+        "CpuPercent": 4.022
+      }
+    }
+  },
+  "animationMinimized": {
+    "Name": "animation, minimized",
+    "Processes": 7,
+    "PrivateMB": 267.6,
+    "WorkingSetMB": 462.6,
+    "PrivateWorkingSetMB": 162.4,
+    "UiPrivateMB": 71.6,
+    "UiWorkingSetMB": 152.1,
+    "UiHandles": 632,
+    "UiThreads": 16,
+    "UiGdi": 21,
+    "UiUser": 34,
+    "CpuPercent": 0.097,
+    "UiCpuPercent": 0,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 71.6,
+        "WorkingSetMB": 152.1,
+        "CpuPercent": 0
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 45.6,
+        "WorkingSetMB": 124.7,
+        "CpuPercent": 0.019
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 3,
+        "WorkingSetMB": 14.6,
+        "CpuPercent": 0
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 93.8,
+        "WorkingSetMB": 100.2,
+        "CpuPercent": 0
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 22.8,
+        "WorkingSetMB": 55.8,
+        "CpuPercent": 0
+      },
+      "renderer": {
+        "Count": 1,
+        "PrivateMB": 30.8,
+        "WorkingSetMB": 15.2,
+        "CpuPercent": 0.078
+      }
+    }
+  },
+  "durationSeconds": 202,
+  "label": "v040",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-18T22:59:41"
+}

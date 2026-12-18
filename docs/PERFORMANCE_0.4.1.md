@@ -9,9 +9,57 @@ Same PC as for 0.4.0: Intel Core i7-7500U (2 cores, 4 threads), 11.9 GB RAM, Win
 150. Same snapshot of the four filter lists (EasyList, EasyPrivacy, URLhaus, Phishing URL Blocklist: 299,848 network
 and 24,178 element-hiding rules).
 
-**Status:** the Windows app benchmark (three alternating rounds of 0.4.0 against 0.4.1 on this PC) and the 3 GB
-Windows Sandbox run have not been completed yet (the PC was needed for other work); the in-process engine
-measurements, the tests and the phone test below are done.
+**Status (2026-12-19):** the Windows app benchmark is done (three alternating rounds of 0.4.0 against 0.4.1 on this
+PC, below) and **0.4.0's first-start regression is gone**. Not run: the 3 GB Windows Sandbox run (Windows Sandbox is no
+longer installed on this PC; it needs to be turned on again in Windows Features). The in-process engine measurements,
+the tests and the phone test below are done.
+
+## The app on Windows: 0.4.0 against 0.4.1 (three alternating rounds)
+
+Release builds for startup, test builds for the scenarios, the same builds as in the rest of this report
+(`%LOCALAPPDATA%\Armchro-dev\perf\builds`), run with `tools\perf\run-041-bench.ps1` on 2026-12-18 (rounds in the order
+0.4.1/0.4.0, 0.4.0/0.4.1, 0.4.1/0.4.0) and merged with `tools\perf-merge.ps1` (medians). Everything is in
+`benchmarks/perf-0.4.1/` (`comparison.md` has every table).
+
+| Window visible | 0.4.0 | 0.4.1 | change |
+|---|---:|---:|---:|
+| First start of a new data folder (9 starts each) | 1579 ms | 1304 ms | −17% |
+| First start after an update (9 each) | 1580 ms | 1188 ms | −25% |
+| Normal start (15 each) | 1289 ms | 1286 ms | 0% |
+| Five restored tabs (9 each) | 1404 ms | 1292 ms | −8% |
+| **First start compared with a normal start** | **+22%** | **+1%** | |
+
+| First page loaded | 0.4.0 | 0.4.1 | change |
+|---|---:|---:|---:|
+| First start | 3505 ms | 3379 ms | −4% |
+| First start after an update | 3161 ms | 2252 ms | −29% |
+| Normal start | 2285 ms | 2248 ms | −2% |
+
+Until the window is shown, a first start now allocates 93 MB instead of 244 MB and pauses for garbage collection
+73 ms instead of 252 ms (update start: 263 → 93 MB, 252 → 62 ms), as the engine measurements predicted. A normal start
+is unchanged (the compiled cache was already used by 0.4.0).
+
+The scenario suite (memory with 1, 5 and 10 tabs, two profiles, sleeping and unloaded tabs, CPU, low memory, opening
+and closing a tab 100 times) is unchanged within run-to-run noise: memory of all processes 0 to −2%, Armchro.exe
+−1 to −7%, CPU while browsing −8% (interface thread −31%). Some single values moved the other way and are reported as
+measured, not explained: opening one tab 1520 → 1984 ms, waking a sleeping tab 44 → 57 ms, reloading an unloaded tab
+691 → 837 ms, the largest event-loop delay with 5 tabs 9.4 → 24.3 ms. Nothing in 0.4.1 touches those paths, and single
+scenario numbers on this laptop vary by that much between rounds (see the 0.4.0 report); they should be watched in
+the next benchmark.
+
+How the run went: rounds 2 and 3 of the scenario suite first timed out because the display switched off after
+15 minutes (Chromium then treats the window as hidden and tabs never become visible). They were rerun later the same
+evening with the display kept on (`SetThreadExecutionState`, no settings changed); the startup rounds had all
+finished and were not rerun. Logs: `benchmarks/perf-0.4.1/rounds/`.
+
+### Against Google Chrome on the same laptop
+
+Three alternating rounds of `tools\benchmark.ps1` (PR 2's `tools\perf\chrome-vs-armchro-pc.ps1`; round 3 was run
+later after an interruption), 0.4.1 release build against Chrome 159 with fresh profiles and the same five real tabs:
+window shown 1.43 s against 0.62 s, 14 against 18 processes, private memory 966 against 873 MB, working set 984
+against 1497 MB, idle CPU 0.85% against 0.86% (`benchmarks/chrome-vs-armchro-pc-2026-12-18/summary.md`). Chrome's
+window appears sooner (it is a native window drawn before the engine; Armchro's WPF window is about 1.2 s even on a
+normal start, see Priority 2).
 
 ## Older hardware (Linux server)
 
@@ -284,13 +332,11 @@ On the final 0.4.1 code:
 
 ## Remaining bottlenecks
 
-- **Not measured yet: the app itself on Windows.** The three-round benchmark of 0.4.0 against 0.4.1 (first start,
-  normal start, start after an update, five restored tabs, first page, memory, and the tab, profile, sleep, CPU,
-  low-memory and open/close scenarios) and the 3 GB Windows Sandbox run were prepared (`startup --update`,
-  `tools\sandbox-perf.ps1`) but not run to the end: the PC was needed. **So it is not yet shown that 0.4.0's
-  first-start window regression is gone**; the engine measurements say its cause (380 MB of parsing and 250–300 ms of
-  GC pauses while the window is built) is down to 98 MB and about 50–70 ms.
-- The end-to-end test above has to be rerun alone.
+- **Not run: the 3 GB Windows Sandbox run** (`tools\sandbox-perf.ps1 -InstallWebView2`): Windows Sandbox is no longer
+  installed on this PC. So 0.4.1 has not been checked on a clean, small Windows yet.
+- A few single scenario values got slower in the three-round benchmark (waking a sleeping tab, reloading an unloaded
+  tab, opening one tab); not explained, to be watched.
+- The end-to-end test that had been disturbed by the sandbox window passed alone (2026-12-18) and in the full suite.
 - The main window's one-time XAML cost (about 500 ms on this PC) is WPF's own first use; nothing in the window's
   content is worth making lazy.
 - The GPU process's memory per open tab (Chromium's; no WebView2 API releases it for a live view).

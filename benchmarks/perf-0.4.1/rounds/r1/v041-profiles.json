@@ -1,0 +1,121 @@
+{
+  "oneProfile": {
+    "Name": "profile A, 3 tabs",
+    "Processes": 10,
+    "PrivateMB": 494.6,
+    "WorkingSetMB": 608.9,
+    "PrivateWorkingSetMB": 231.9,
+    "UiPrivateMB": 73.4,
+    "UiWorkingSetMB": 156.7,
+    "UiHandles": 678,
+    "UiThreads": 19,
+    "UiGdi": 23,
+    "UiUser": 44,
+    "CpuPercent": 0.914,
+    "UiCpuPercent": 0.058,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 73.4,
+        "WorkingSetMB": 156.7,
+        "CpuPercent": 0.058
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 56.5,
+        "WorkingSetMB": 135,
+        "CpuPercent": 0.078
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 3,
+        "WorkingSetMB": 14.6,
+        "CpuPercent": 0.058
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 24.1,
+        "WorkingSetMB": 56,
+        "CpuPercent": 0
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 161.6,
+        "WorkingSetMB": 104.1,
+        "CpuPercent": 0.214
+      },
+      "renderer": {
+        "Count": 4,
+        "PrivateMB": 175.9,
+        "WorkingSetMB": 142.6,
+        "CpuPercent": 0.506
+      }
+    }
+  },
+  "twoProfiles": {
+    "Name": "profiles A \u002B B, 3 tabs each",
+    "Processes": 14,
+    "PrivateMB": 750.4,
+    "WorkingSetMB": 813.1,
+    "PrivateWorkingSetMB": 350.2,
+    "UiPrivateMB": 81.5,
+    "UiWorkingSetMB": 165.6,
+    "UiHandles": 709,
+    "UiThreads": 19,
+    "UiGdi": 37,
+    "UiUser": 62,
+    "CpuPercent": 0.544,
+    "UiCpuPercent": 0.019,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 81.5,
+        "WorkingSetMB": 165.6,
+        "CpuPercent": 0.019
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 77,
+        "WorkingSetMB": 159.7,
+        "CpuPercent": 0.156
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 2.8,
+        "WorkingSetMB": 9.9,
+        "CpuPercent": 0
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 26.1,
+        "WorkingSetMB": 58.4,
+        "CpuPercent": 0.019
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 220.5,
+        "WorkingSetMB": 121.7,
+        "CpuPercent": 0.019
+      },
+      "renderer": {
+        "Count": 8,
+        "PrivateMB": 342.5,
+        "WorkingSetMB": 297.7,
+        "CpuPercent": 0.331
+      }
+    }
+  },
+  "secondProfileOpenMs": 1556,
+  "addedPrivateMB": 255.8,
+  "addedProcesses": 4,
+  "durationSeconds": 78,
+  "label": "v041",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-18T18:21:20"
+}
