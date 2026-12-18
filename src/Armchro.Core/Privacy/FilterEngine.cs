@@ -102,13 +102,35 @@ public sealed class FilterEngine
     /// <summary>Checks a request. <paramref name="pageHost"/> is the host of the top-level page making it.</summary>
     public BlockResult Match(string url, string? pageHost, ResourceType type, CategoryMask enabled)
     {
-        url = NormalizeHost(url);
-        pageHost = DomainUtils.NormalizeHost(pageHost);
+        // "phish.example./" is the same site as "phish.example/" (and "[::ffff:1.2.3.4]" the same address as
+        // "1.2.3.4"): check the address as the lists write it. The address as written is still checked too, so a
+        // list rule written for the dotted form ("||adservice.google.^" in EasyPrivacy) keeps blocking it.
         if (enabled == CategoryMask.None || !TryGetHostRange(url, out var hostStart, out var hostEnd))
         {
             return BlockResult.Allowed;
         }
 
+        // Cheap test first: almost every address has neither form, and the page host is usually unchanged.
+        var normalizedPageHost = DomainUtils.NormalizeHost(pageHost);
+        if (url[hostEnd - 1] == '.' || url[hostStart] == '[' || !ReferenceEquals(normalizedPageHost, pageHost))
+        {
+            var normalizedUrl = NormalizeHost(url);
+            if ((!ReferenceEquals(normalizedUrl, url) || !ReferenceEquals(normalizedPageHost, pageHost))
+                && TryGetHostRange(normalizedUrl, out var ns, out var ne))
+            {
+                var result = MatchAsWritten(normalizedUrl, normalizedPageHost, type, enabled, ns, ne);
+                if (result.Blocked)
+                {
+                    return result;
+                }
+            }
+        }
+
+        return MatchAsWritten(url, pageHost, type, enabled, hostStart, hostEnd);
+    }
+
+    private BlockResult MatchAsWritten(string url, string? pageHost, ResourceType type, CategoryMask enabled, int hostStart, int hostEnd)
+    {
         var lower = url.ToLowerInvariant();
         var ctx = new MatchContext(url, lower, hostStart, hostEnd, pageHost?.ToLowerInvariant(), type);
 
@@ -169,7 +191,7 @@ public sealed class FilterEngine
             // still apply, so look again at the dangerous-site lists only.
             const CategoryMask malicious = CategoryMask.Malicious;
             return result.Category != FilterCategory.Malicious && (enabled & malicious) != 0
-                ? Match(url, pageHost, type, malicious)
+                ? MatchAsWritten(url, pageHost, type, malicious, hostStart, hostEnd)
                 : BlockResult.Allowed;
         }
 
@@ -332,8 +354,6 @@ public sealed class FilterEngine
     /// <summary>True when an exception (@@) rule of this engine allows the request.</summary>
     public bool IsExcepted(string url, string? pageHost, ResourceType type)
     {
-        url = NormalizeHost(url);
-        pageHost = DomainUtils.NormalizeHost(pageHost);
         if (!TryGetHostRange(url, out var hostStart, out var hostEnd))
         {
             return false;
@@ -347,7 +367,6 @@ public sealed class FilterEngine
     /// <summary>Page-wide exceptions that apply to the given top-level page URL.</summary>
     public PageExceptionFlags GetPageExceptions(string pageUrl)
     {
-        pageUrl = NormalizeHost(pageUrl);
         if (_pageExceptions.Count == 0 || !TryGetHostRange(pageUrl, out var hs, out var he))
         {
             return PageExceptionFlags.None;

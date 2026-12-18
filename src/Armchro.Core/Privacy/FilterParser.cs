@@ -683,11 +683,16 @@ internal static partial class FilterParser
 
         if (IsTooBroad(filter, isException, category))
         {
+            TooBroadObserver?.Invoke(raw);
             return ParsedLine.Unsupported;
         }
 
         return new ParsedLine(LineKind.Network, Network: filter);
     }
+
+    /// <summary>Tests only: sees every line <see cref="IsTooBroad"/> refuses (to check no real list rule is lost).</summary>
+    [ThreadStatic]
+    internal static Action<string>? TooBroadObserver;
 
     /// <summary>
     /// Lines that a damaged or hostile list could use to switch filtering off everywhere, or (in a dangerous-site
@@ -701,7 +706,10 @@ internal static partial class FilterParser
         if (isException && !limitedToSites)
         {
             // "@@|https://$document", "@@*$document,all": a page-wide exception needs a real site ("||site.tld^").
-            if (filter.PageFlags != PageExceptionFlags.None && (anchoredHost is null || !anchoredHost.Contains('.')))
+            // (EasyList's "@@://192.168.$generichide" and "@@||www.google.*/search?$generichide" only switch off the
+            // opt-in generic hiding on matching pages, so they need a real piece of address, not a site.)
+            var genericHideOnly = filter.PageFlags == PageExceptionFlags.GenericHide && LiteralLength(filter.Segments) >= 4;
+            if (filter.PageFlags != PageExceptionFlags.None && (anchoredHost is null || !anchoredHost.Contains('.')) && !genericHideOnly)
             {
                 return true;
             }
@@ -736,7 +744,10 @@ internal static partial class FilterParser
                 return host is null || !(host.Contains('.') || host.Contains(':'));
             }
 
-            return true;
+            // URLhaus and the phishing list also list bare IP addresses ("1.10.211.69"), matched anywhere in the
+            // address as before; a word without a dot ("ht", "com", "www") is not a site.
+            return !(filter.Segments.Length == 1 && filter.Segments[0].Contains('.') && LiteralLength(filter.Segments) >= 4
+                     && IsHostChars(filter.Segments[0].Trim('[', ']').Replace(":", string.Empty, StringComparison.Ordinal)));
         }
 
         return false;

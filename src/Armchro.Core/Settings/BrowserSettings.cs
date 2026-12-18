@@ -66,6 +66,13 @@ public sealed class BrowserSettings
 
     public DownloadSettings Downloads { get; set; } = new();
 
+    internal static bool IsPlainFileName(string name)
+        => name.Length is > 0 and <= 200
+           && name.Trim('.', ' ').Length > 0
+           && name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0
+           && !name.Contains("..", StringComparison.Ordinal)
+           && name.All(c => c >= ' ');
+
     /// <summary>Repairs values that a hand-edited or older file may have left null or out of range.</summary>
     public BrowserSettings Normalize()
     {
@@ -97,6 +104,14 @@ public sealed class BrowserSettings
         NewTabPage.ShortcutColumns = Math.Clamp(NewTabPage.ShortcutColumns, 3, 10);
         NewTabPage.MaxTopSites = Math.Clamp(NewTabPage.MaxTopSites, 0, 20);
         NewTabPage.BackgroundDim = Math.Clamp(NewTabPage.BackgroundDim, 0, 90);
+
+        // Only a file name inside the profile's Assets folder: a path ("..\..\x", "C:\x", "\\server\x") from an
+        // edited file or someone else's backup would make Armchro read, replace or delete files elsewhere.
+        if (NewTabPage.BackgroundImage is { } image && !IsPlainFileName(image))
+        {
+            NewTabPage.BackgroundImage = null;
+        }
+
         return this;
     }
 }
