@@ -28,6 +28,7 @@ public sealed class WarningPageTests(ITestOutputHelper output)
         server.Html("/opener.html", "<!doctype html><title>opener</title>");
         await using var app = Create(server);
         await app.StartAndConnectAsync();
+        await app.WaitForPageAsync(0, 0, Internal + "newtab.html"); // not at the very start (see SmokeTests)
         await app.CallAsync("navigate", new { window = 0, tab = 0, url = server.Url("a.localhost", "/opener.html") });
         await app.WaitForPageAsync(0, 0, server.Url("a.localhost", "/opener.html"));
 
@@ -68,6 +69,7 @@ public sealed class WarningPageTests(ITestOutputHelper output)
         server.Html("/scam.html", "<!doctype html><title>scam</title>");
         await using var app = Create(server);
         await app.StartAndConnectAsync();
+        await app.WaitForPageAsync(0, 0, Internal + "newtab.html"); // not at the very start (see SmokeTests)
         var page = server.Url("a.localhost", "/scam.html");
         await app.CallAsync("navigate", new { window = 0, tab = 0, url = page });
         await app.WaitForPageAsync(0, 0, page);
@@ -88,6 +90,7 @@ public sealed class WarningPageTests(ITestOutputHelper output)
         server.Html("/login", "<!doctype html><title>phishing</title>");
         await using var app = Create(server);
         await app.StartAndConnectAsync();
+        await app.WaitForPageAsync(0, 0, Internal + "newtab.html"); // not at the very start (see SmokeTests)
         await app.CallAsync("navigate", new { window = 0, tab = 0, url = phishing });
         await ArmchroInstance.WaitAsync(async () => (await UrlAsync(app, 0)).StartsWith(Internal + "warning.html"), "the warning page");
         Assert.Empty(server.RequestsTo("/login"));
