@@ -73,7 +73,43 @@ public static class DomainUtils
             return null;
         }
 
-        return string.IsNullOrEmpty(uri.Host) ? null : uri.IdnHost.ToLowerInvariant().Trim('[', ']');
+        return string.IsNullOrEmpty(uri.Host) ? null : NormalizeHost(uri.IdnHost.ToLowerInvariant().Trim('[', ']'));
+    }
+
+    /// <summary>
+    /// A host in the form filter lists and site settings use: the trailing dot of a fully qualified name removed
+    /// ("example.com." is the same site as "example.com") and an IPv4-mapped IPv6 address written as IPv4.
+    /// </summary>
+    public static string? NormalizeHost(string? host)
+    {
+        if (string.IsNullOrEmpty(host))
+        {
+            return host;
+        }
+
+        if (host[^1] == '.')
+        {
+            var trimmed = host.TrimEnd('.');
+            return trimmed.Length == 0 ? host : trimmed;
+        }
+
+        return host.Contains(':') && TryMapIPv4MappedIPv6(host, out var ipv4) ? ipv4 : host;
+    }
+
+    /// <summary>"[::ffff:10a:d345]" or "::ffff:1.10.211.69" -> "1.10.211.69".</summary>
+    public static bool TryMapIPv4MappedIPv6(string host, out string ipv4)
+    {
+        ipv4 = string.Empty;
+        var bare = host.Trim('[', ']');
+        if (!bare.Contains("ffff", StringComparison.OrdinalIgnoreCase)
+            || !IPAddress.TryParse(bare, out var address)
+            || !address.IsIPv4MappedToIPv6)
+        {
+            return false;
+        }
+
+        ipv4 = address.MapToIPv4().ToString();
+        return true;
     }
 
     /// <summary>"Origin" for permissions: scheme://host[:port].</summary>
@@ -232,6 +268,7 @@ public static class DomainUtils
     /// <summary>True if the page host is covered by a site list entry (entries match the host and its subdomains).</summary>
     public static bool SiteListContains(IEnumerable<string> sites, string? host)
     {
+        host = NormalizeHost(host);
         if (string.IsNullOrEmpty(host))
         {
             return false;

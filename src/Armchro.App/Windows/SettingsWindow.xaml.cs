@@ -928,6 +928,17 @@ public partial class SettingsWindow : Window
                 return;
             }
 
+            // A backup can come from anywhere: never let it weaken protection without saying what changes.
+            var weaker = RestoreSafety.WeakerChanges(Settings, contents.Settings);
+            if (weaker.Count > 0
+                && !Dialogs.Confirm(this, "This backup weakens your protection",
+                    "Restoring it as it is would make these changes:\n\n- " + string.Join("\n- ", weaker) +
+                    "\n\nChoose \"Apply these too\" only if you made this backup yourself and want these settings. " +
+                    "Otherwise Armchro restores everything else and keeps your current values for these.", "Apply these too"))
+            {
+                RestoreSafety.KeepProtections(Settings, contents.Settings);
+            }
+
             _context.ReplaceSettings(contents.Settings);
             var count = contents.BookmarksHtml is { } html ? BookmarkHtml.Import(_context.Db.Bookmarks, html, $"Restored {DateTime.Now:d}") : 0;
             LoadAll();

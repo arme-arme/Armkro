@@ -38,6 +38,13 @@ public sealed class BrowserTab : ObservableObject
 
     public Guid Id { get; } = Guid.NewGuid();
 
+    /// <summary>
+    /// Secret for Armchro's own pages in this tab (new tab page, warning page): Armchro opens them with it in the
+    /// fragment and only honours actions that carry it, so no web page (an opener scripting a pop-up, a page
+    /// navigating itself) can open an internal page or trigger an internal action such as "Continue to the site".
+    /// </summary>
+    public string InternalToken { get; } = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+
     public WebView2? WebView { get; set; }
 
     /// <summary>URL to load when the web view is created (lazy tabs, unloaded tabs).</summary>
@@ -66,6 +73,11 @@ public sealed class BrowserTab : ObservableObject
 
     /// <summary>Id of the document-start script that exposes navigator.globalPrivacyControl.</summary>
     public string? GpcScriptId { get; set; }
+
+    /// <summary>Id and text of the document-start YouTube ad script currently registered for this tab (null: none).</summary>
+    public string? YouTubeScriptId { get; set; }
+
+    public string? YouTubeScriptText { get; set; }
 
     public DateTime LastActivated { get; set; } = DateTime.Now;
 

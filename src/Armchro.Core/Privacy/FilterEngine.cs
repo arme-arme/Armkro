@@ -102,11 +102,35 @@ public sealed class FilterEngine
     /// <summary>Checks a request. <paramref name="pageHost"/> is the host of the top-level page making it.</summary>
     public BlockResult Match(string url, string? pageHost, ResourceType type, CategoryMask enabled)
     {
+        // "phish.example./" is the same site as "phish.example/" (and "[::ffff:1.2.3.4]" the same address as
+        // "1.2.3.4"): check the address as the lists write it. The address as written is still checked too, so a
+        // list rule written for the dotted form ("||adservice.google.^" in EasyPrivacy) keeps blocking it.
         if (enabled == CategoryMask.None || !TryGetHostRange(url, out var hostStart, out var hostEnd))
         {
             return BlockResult.Allowed;
         }
 
+        // Cheap test first: almost every address has neither form, and the page host is usually unchanged.
+        var normalizedPageHost = DomainUtils.NormalizeHost(pageHost);
+        if (url[hostEnd - 1] == '.' || url[hostStart] == '[' || !ReferenceEquals(normalizedPageHost, pageHost))
+        {
+            var normalizedUrl = NormalizeHost(url);
+            if ((!ReferenceEquals(normalizedUrl, url) || !ReferenceEquals(normalizedPageHost, pageHost))
+                && TryGetHostRange(normalizedUrl, out var ns, out var ne))
+            {
+                var result = MatchAsWritten(normalizedUrl, normalizedPageHost, type, enabled, ns, ne);
+                if (result.Blocked)
+                {
+                    return result;
+                }
+            }
+        }
+
+        return MatchAsWritten(url, pageHost, type, enabled, hostStart, hostEnd);
+    }
+
+    private BlockResult MatchAsWritten(string url, string? pageHost, ResourceType type, CategoryMask enabled, int hostStart, int hostEnd)
+    {
         var lower = url.ToLowerInvariant();
         var ctx = new MatchContext(url, lower, hostStart, hostEnd, pageHost?.ToLowerInvariant(), type);
 
@@ -156,12 +180,22 @@ public sealed class FilterEngine
             return new BlockResult(true, hit.Category, hit.Raw, hit.ListIndex);
         }
 
-        if (HasException(ctx, host))
+        var result = hostHit ?? new BlockResult(true, hit!.Category, hit.Raw, hit.ListIndex);
+
+        // A dangerous-site block can only be undone by an exception from a dangerous-site list itself: an ad or
+        // tracker list exception (EasyList "@@||cloud.google.com^$~third-party") must never let a phishing or
+        // malware URL through.
+        if (HasException(ctx, host, result.Category == FilterCategory.Malicious ? FilterCategory.Malicious : null))
         {
-            return BlockResult.Allowed;
+            // The winning rule was an ad/tracker rule and is excepted; a dangerous-site rule for the same URL must
+            // still apply, so look again at the dangerous-site lists only.
+            const CategoryMask malicious = CategoryMask.Malicious;
+            return result.Category != FilterCategory.Malicious && (enabled & malicious) != 0
+                ? MatchAsWritten(url, pageHost, type, malicious, hostStart, hostEnd)
+                : BlockResult.Allowed;
         }
 
-        return hostHit ?? new BlockResult(true, hit!.Category, hit.Raw, hit.ListIndex);
+        return result;
     }
 
     private NetworkFilter? FindBlocking(MatchContext ctx, ReadOnlySpan<char> host, CategoryMask enabled)
@@ -250,7 +284,10 @@ public sealed class FilterEngine
         return found;
     }
 
-    private bool HasException(MatchContext ctx, ReadOnlySpan<char> host)
+    private static bool CategoryAllowed(NetworkFilter f, FilterCategory? onlyCategory)
+        => onlyCategory is not { } only || f.Category == only;
+
+    private bool HasException(MatchContext ctx, ReadOnlySpan<char> host, FilterCategory? onlyCategory = null)
     {
         var probe = host;
         while (true)
@@ -259,7 +296,7 @@ public sealed class FilterEngine
             {
                 foreach (var f in list)
                 {
-                    if (f.OptionsMatch(ctx))
+                    if (CategoryAllowed(f, onlyCategory) && f.OptionsMatch(ctx))
                     {
                         return true;
                     }
@@ -295,7 +332,7 @@ public sealed class FilterEngine
             {
                 foreach (var f in bucket)
                 {
-                    if (f.OptionsMatch(ctx) && f.PatternMatches(ctx))
+                    if (CategoryAllowed(f, onlyCategory) && f.OptionsMatch(ctx) && f.PatternMatches(ctx))
                     {
                         return true;
                     }
@@ -305,7 +342,7 @@ public sealed class FilterEngine
 
         foreach (var f in _exceptionUntokenized)
         {
-            if (f.OptionsMatch(ctx) && f.PatternMatches(ctx))
+            if (CategoryAllowed(f, onlyCategory) && f.OptionsMatch(ctx) && f.PatternMatches(ctx))
             {
                 return true;
             }
@@ -358,7 +395,7 @@ public sealed class FilterEngine
             return string.Empty;
         }
 
-        pageHost = pageHost.ToLowerInvariant();
+        pageHost = DomainUtils.NormalizeHost(pageHost)!.ToLowerInvariant();
         HashSet<string>? excluded = null;
         var selectors = new List<string>();
         foreach (var candidate in DomainUtils.HostAndParents(pageHost))
@@ -430,6 +467,33 @@ public sealed class FilterEngine
         => sb.Append(selector).Append("{display:none!important}\n");
 
     internal static bool IsTokenChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '%';
+
+    /// <summary>
+    /// Rewrites the host of an http(s)/ws(s) URL to the form the lists use: without the trailing dot(s) of a fully
+    /// qualified name ("phish.example./" is the same site as "phish.example/") and with an IPv4-mapped IPv6 address
+    /// ("[::ffff:10a:d345]") as dotted IPv4. Returns the URL unchanged (no allocation) in the usual case.
+    /// </summary>
+    internal static string NormalizeHost(string url)
+    {
+        if (!TryGetHostRange(url, out var start, out var end))
+        {
+            return url;
+        }
+
+        var host = url.AsSpan(start, end - start);
+        if (host[^1] == '.')
+        {
+            var trimmed = host.TrimEnd('.');
+            return trimmed.Length == 0 ? url : string.Concat(url.AsSpan(0, start), trimmed, url.AsSpan(end));
+        }
+
+        if (host[0] == '[' && DomainUtils.TryMapIPv4MappedIPv6(host.ToString(), out var ipv4))
+        {
+            return string.Concat(url.AsSpan(0, start), ipv4, url.AsSpan(end));
+        }
+
+        return url;
+    }
 
     /// <summary>Finds the host part of an http(s)/ws(s) URL without allocating.</summary>
     internal static bool TryGetHostRange(string url, out int start, out int end)

@@ -4,13 +4,15 @@
   'use strict';
 
   const ACTION = 'https://app.armchro.internal/action';
+  // Per-tab secret Armchro puts in the fragment; actions without it are ignored (see warning.js).
+  const TOKEN = new URLSearchParams(window.location.hash.slice(1)).get('t') || '';
   let state = null;
   let clockTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
   function act(params) {
-    const query = new URLSearchParams(params).toString();
+    const query = new URLSearchParams(Object.assign({}, params, { t: TOKEN })).toString();
     window.location.href = ACTION + '?' + query;
   }
 
