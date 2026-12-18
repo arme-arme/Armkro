@@ -1,0 +1,1600 @@
+diff --git a/src/Armchro.App/Armchro.App.csproj b/src/Armchro.App/Armchro.App.csproj
+index 05770eb..ffb1f5d 100644
+--- a/src/Armchro.App/Armchro.App.csproj
++++ b/src/Armchro.App/Armchro.App.csproj
+@@ -10,6 +10,10 @@
+     <ApplicationManifest>app.manifest</ApplicationManifest>
+     <PlatformTarget>x64</PlatformTarget>
+     <InvariantGlobalization>false</InvariantGlobalization>
++    <!-- No instrumented middle tier for hot ReadyToRun code (Dynamic PGO). Measured on a 2-core laptop: with it, the
++         runtime compiled hot methods twice in the background and used up to 4.4 s of CPU per 20 page loads in the
++         first minutes (see docs/PERFORMANCE.md); without it, ~0.3 s once warm, with the same startup time. -->
++    <TieredPGO>false</TieredPGO>
+   </PropertyGroup>
+ 
+   <!-- End-to-end test build only (tests/Armchro.E2E): adds a local automation pipe. Never set for releases;
+diff --git a/src/Armchro.App/Infrastructure/StartupTimer.cs b/src/Armchro.App/Infrastructure/StartupTimer.cs
+index 173ff79..cb3da8e 100644
+--- a/src/Armchro.App/Infrastructure/StartupTimer.cs
++++ b/src/Armchro.App/Infrastructure/StartupTimer.cs
+@@ -14,8 +14,8 @@ public static class StartupTimer
+ 
+     public static double ElapsedMs => (DateTime.Now - ProcessStart).TotalMilliseconds;
+ 
+-    /// <summary>Logs a phase once (later calls with the same name are ignored).</summary>
+-    public static void Mark(string phase)
++    /// <summary>Logs a phase once (later calls with the same name are ignored), optionally with runtime counters.</summary>
++    public static void Mark(string phase, bool withRuntime = false)
+     {
+         lock (Logged)
+         {
+@@ -26,6 +26,22 @@ public static class StartupTimer
+         }
+ 
+         Log.Info($"Startup: {phase} at +{ElapsedMs:0} ms");
++        if (withRuntime)
++        {
++            LogRuntime(phase);
++        }
++    }
++
++    /// <summary>
++    /// Logs what the .NET runtime did so far (garbage collections and the time all threads were paused for them,
++    /// allocated memory, methods compiled at run time). Cheap; written at a few startup milestones.
++    /// </summary>
++    public static void LogRuntime(string when)
++    {
++        Log.Info($"Startup runtime {when}: GC {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} (gen0/1/2), " +
++                 $"GC pauses {GC.GetTotalPauseDuration().TotalMilliseconds:0} ms, allocated {GC.GetTotalAllocatedBytes() / 1048576} MB, " +
++                 $"JIT {System.Runtime.JitInfo.GetCompiledMethodCount()} methods in {System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds:0} ms, " +
++                 $"threads {System.Diagnostics.Process.GetCurrentProcess().Threads.Count}");
+     }
+ 
+     private static DateTime GetProcessStart()
+diff --git b/src/Armchro.App/Infrastructure/UiPerf.cs b/src/Armchro.App/Infrastructure/UiPerf.cs
+new file mode 100644
+index 0000000..b691d66
+--- /dev/null
++++ b/src/Armchro.App/Infrastructure/UiPerf.cs
+@@ -0,0 +1,73 @@
++using System.Diagnostics;
++
++namespace Armchro.App.Infrastructure;
++
++/// <summary>
++/// Time spent in Armchro's own handlers on the interface thread (engine events, database writes, timers), per
++/// handler, so performance work is based on measurements. Only test builds count anything; in release builds
++/// <see cref="Measure"/> returns an empty scope that the JIT removes.
++/// </summary>
++internal static class UiPerf
++{
++#if ARMCHRO_TESTHOOKS
++    private static readonly object Gate = new();
++    private static readonly Dictionary<string, (long Count, long Ticks, long MaxTicks)> Totals = new();
++
++    public static Scope Measure(string name) => new(name, Stopwatch.GetTimestamp());
++
++    public readonly struct Scope : IDisposable
++    {
++        private readonly string _name;
++        private readonly long _start;
++
++        public Scope(string name, long start)
++        {
++            _name = name;
++            _start = start;
++        }
++
++        public void Dispose()
++        {
++            var elapsed = Stopwatch.GetTimestamp() - _start;
++            lock (Gate)
++            {
++                var t = Totals.GetValueOrDefault(_name);
++                Totals[_name] = (t.Count + 1, t.Ticks + elapsed, Math.Max(t.MaxTicks, elapsed));
++            }
++        }
++    }
++
++    public static System.Text.Json.Nodes.JsonObject Snapshot(bool reset)
++    {
++        lock (Gate)
++        {
++            var result = new System.Text.Json.Nodes.JsonObject();
++            foreach (var (name, (count, ticks, max)) in Totals.OrderByDescending(t => t.Value.Ticks))
++            {
++                result[name] = new System.Text.Json.Nodes.JsonObject
++                {
++                    ["count"] = count,
++                    ["totalMs"] = Math.Round(ticks * 1000.0 / Stopwatch.Frequency, 2),
++                    ["maxMs"] = Math.Round(max * 1000.0 / Stopwatch.Frequency, 2),
++                };
++            }
++
++            if (reset)
++            {
++                Totals.Clear();
++            }
++
++            return result;
++        }
++    }
++#else
++    public static Scope Measure(string name) => default;
++
++    public readonly struct Scope : IDisposable
++    {
++        public void Dispose()
++        {
++        }
++    }
++#endif
++}
+diff --git a/src/Armchro.App/Services/AppServices.cs b/src/Armchro.App/Services/AppServices.cs
+index 290900a..df058e0 100644
+--- a/src/Armchro.App/Services/AppServices.cs
++++ b/src/Armchro.App/Services/AppServices.cs
+@@ -253,9 +253,14 @@ public sealed class AppServices
+             Log.Warn("The previous session did not shut down cleanly; restoring tabs.");
+         }
+ 
+-        // Built-in lists immediately; the full lists (hundreds of thousands of rules) are parsed in parallel on a
+-        // low-priority thread while the window is being built. Tabs created during startup wait (briefly, with a
+-        // cap) for them before their first navigation, so restored pages get full blocking too.
++        // Built-in lists immediately; the full lists are loaded in parallel on a low-priority thread while the window
++        // is being built (about 0.2 s from the compiled engine cache). No web page loads before they are active
++        // (NavigateWhenFiltersReadyAsync), so restored pages get full blocking too.
++        // Without a usable cache (the first start of a data folder, or after an Armchro update) the lists are parsed
++        // here, and their garbage collections sometimes stall the window. Measured on a 2-core PC and rejected:
++        // parsing at normal priority (window and first page later) and parsing only after the window is shown
++        // (window ~0.3 s sooner, but sites opened right after the start loaded 0.5-1 s later). See
++        // docs/PERFORMANCE_0.4.0.md.
+         Filters.LoadBuiltInLists();
+         var fullLists = Filters.RebuildAsync(lowPriority: true);
+ 
+@@ -304,7 +309,7 @@ public sealed class AppServices
+                 Log.Error("Filter lists could not be loaded.", ex);
+             }
+ 
+-            StartupTimer.Mark("full filter lists loaded");
++            StartupTimer.Mark("full filter lists loaded", withRuntime: true);
+             ReleaseUnusedMemory();
+             LogMemory("after filter lists loaded");
+             foreach (var open in _contexts.Values)
+@@ -387,7 +392,7 @@ public sealed class AppServices
+         window.Initialize(session, urls?.ToList());
+         StartupTimer.Mark("main window initialized");
+         window.Show();
+-        StartupTimer.Mark("main window shown");
++        StartupTimer.Mark("main window shown", withRuntime: true);
+         if (window.WindowState == WindowState.Minimized)
+         {
+             // Some launchers start processes minimized; a new browser window should always be visible.
+@@ -462,13 +467,14 @@ public sealed class AppServices
+     }
+ 
+     /// <summary>
+-    /// Building the filter engine parses tens of megabytes of text; compact the heap afterwards so the
+-    /// temporary memory is returned to Windows instead of staying committed.
++    /// Building (or loading) the filter engine allocates tens of megabytes of temporary data; afterwards the heap is
++    /// compacted and the free memory returned to Windows. Measured: with the plain forced collection of 0.3.0 the
++    /// collector kept ~90 MB committed for a 33 MB heap; the aggressive mode also releases the free regions.
+     /// </summary>
+     private static void ReleaseUnusedMemory()
+     {
+         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+-        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
++        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+     }
+ 
+     /// <summary>Writes the interface process's memory composition to the log (diagnostics).</summary>
+diff --git a/src/Armchro.App/Services/ProfileContext.cs b/src/Armchro.App/Services/ProfileContext.cs
+index 3ea5a1b..61f6145 100644
+--- a/src/Armchro.App/Services/ProfileContext.cs
++++ b/src/Armchro.App/Services/ProfileContext.cs
+@@ -167,6 +167,7 @@ public sealed class ProfileContext : IDisposable
+     /// <summary>Saves the open (non-private) windows and their tabs.</summary>
+     public void SaveSession(MainWindow? closingLastWindow = null)
+     {
++        using var perf = Infrastructure.UiPerf.Measure("session save");
+         var windows = Windows.Where(w => !w.IsPrivate && (closingLastWindow != null || !w.IsClosing)).ToList();
+         if (windows.Count == 0 && closingLastWindow is null)
+         {
+diff --git a/src/Armchro.App/Testing/TestHooks.cs b/src/Armchro.App/Testing/TestHooks.cs
+index bf4531b..8a54885 100644
+--- a/src/Armchro.App/Testing/TestHooks.cs
++++ b/src/Armchro.App/Testing/TestHooks.cs
+@@ -96,6 +96,26 @@ internal static class TestHooks
+         {
+             case "ping":
+                 return "pong";
++            case "runtime":
++            {
++                var info = GC.GetGCMemoryInfo();
++                return new JsonObject
++                {
++                    ["gen0"] = GC.CollectionCount(0),
++                    ["gen1"] = GC.CollectionCount(1),
++                    ["gen2"] = GC.CollectionCount(2),
++                    ["gcPauseMs"] = Math.Round(GC.GetTotalPauseDuration().TotalMilliseconds, 1),
++                    ["allocatedMB"] = Math.Round(GC.GetTotalAllocatedBytes() / 1048576.0, 1),
++                    ["heapMB"] = Math.Round(info.HeapSizeBytes / 1048576.0, 1),
++                    ["committedMB"] = Math.Round(info.TotalCommittedBytes / 1048576.0, 1),
++                    ["fragmentedMB"] = Math.Round(info.FragmentedBytes / 1048576.0, 1),
++                    ["jitMethods"] = System.Runtime.JitInfo.GetCompiledMethodCount(),
++                    ["jitMs"] = Math.Round(System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds, 1),
++                };
++            }
++
++            case "ui-perf":
++                return Infrastructure.UiPerf.Snapshot(request["reset"]?.GetValue<bool>() == true);
+             case "state":
+                 return new JsonArray(App.Services.Windows.Select((w, i) => (JsonNode)w.TestDescribe(i)).ToArray());
+             case "events":
+diff --git a/src/Armchro.App/Windows/MainWindow.Tabs.cs b/src/Armchro.App/Windows/MainWindow.Tabs.cs
+index de72f54..4e880e1 100644
+--- a/src/Armchro.App/Windows/MainWindow.Tabs.cs
++++ b/src/Armchro.App/Windows/MainWindow.Tabs.cs
+@@ -611,10 +611,14 @@ public partial class MainWindow
+         {
+             return;
+         }
++
++        // An address entered while the view was being created (typed right after Ctrl+T or at startup) replaced the
++        // pending address: that one is wanted, not the one this method started with (0.3.0 lost it).
++        var target = tab.PendingUrl ?? url;
+         tab.PendingUrl = null;
+-        if (navigate)
++        if (navigate || target != url)
+         {
+-            NavigateTab(tab, url); // waits for the full filter lists if they are still loading
++            NavigateTab(tab, target); // waits for the full filter lists if they are still loading
+         }
+ 
+         WebViewReady?.Invoke(tab);
+@@ -702,6 +706,7 @@ public partial class MainWindow
+         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.Document);
+         core.WebResourceRequested += (_, e) =>
+         {
++            using var perf = UiPerf.Measure("engine: WebResourceRequested");
+             if (e.RequestedSourceKind == CoreWebView2WebResourceRequestSourceKinds.Document)
+             {
+                 _blocker.OnWebResourceRequested(tab, core, e);
+@@ -712,10 +717,11 @@ public partial class MainWindow
+             }
+         };
+ 
+-        core.NavigationStarting += (_, e) => OnNavigationStarting(tab, core, e);
+-        core.SourceChanged += (_, e) => OnSourceChanged(tab, core, e);
++        core.NavigationStarting += (_, e) => { using var perf = UiPerf.Measure("engine: NavigationStarting"); OnNavigationStarting(tab, core, e); };
++        core.SourceChanged += (_, e) => { using var perf = UiPerf.Measure("engine: SourceChanged"); OnSourceChanged(tab, core, e); };
+         core.ContentLoading += (_, _) =>
+         {
++            using var perf = UiPerf.Measure("engine: ContentLoading");
+             _blocker.OnPageCommitted(tab, core.Source);
+             try
+             {
+@@ -732,10 +738,11 @@ public partial class MainWindow
+                 UpdateShield();
+             }
+         };
+-        core.DOMContentLoaded += (_, _) => InjectCosmeticFilters(tab, core);
+-        core.NavigationCompleted += (_, e) => OnNavigationCompleted(tab, core, e);
++        core.DOMContentLoaded += (_, _) => { using var perf = UiPerf.Measure("engine: DOMContentLoaded (element hiding)"); InjectCosmeticFilters(tab, core); };
++        core.NavigationCompleted += (_, e) => { using var perf = UiPerf.Measure("engine: NavigationCompleted"); OnNavigationCompleted(tab, core, e); };
+         core.HistoryChanged += (_, _) =>
+         {
++            using var perf = UiPerf.Measure("engine: HistoryChanged");
+             tab.CanGoBack = core.CanGoBack;
+             tab.CanGoForward = core.CanGoForward;
+             if (tab == _activeTab)
+@@ -743,7 +750,7 @@ public partial class MainWindow
+                 UpdateNavigationButtons();
+             }
+         };
+-        core.DocumentTitleChanged += (_, _) => OnTitleChanged(tab, core);
++        core.DocumentTitleChanged += (_, _) => { using var perf = UiPerf.Measure("engine: DocumentTitleChanged"); OnTitleChanged(tab, core); };
+         core.FaviconChanged += async (_, _) => await LoadFaviconAsync(tab, core);
+         core.IsDocumentPlayingAudioChanged += (_, _) =>
+         {
+@@ -996,7 +1003,7 @@ public partial class MainWindow
+             tab.Url = core.Source;
+         }
+ 
+-        StartupTimer.Mark("first page loaded");
++        StartupTimer.Mark("first page loaded", withRuntime: true);
+         tab.IsLoading = false;
+         tab.NavigatingUrl = null;
+         tab.CanGoBack = core.CanGoBack;
+@@ -1051,7 +1058,7 @@ public partial class MainWindow
+ 
+         try
+         {
+-            Context.Db.History.AddVisit(url, title);
++            using (UiPerf.Measure("database: history visit")) { Context.Db.History.AddVisit(url, title); }
+         }
+         catch (Exception ex)
+         {
+@@ -1072,7 +1079,7 @@ public partial class MainWindow
+         {
+             try
+             {
+-                Context.Db.History.UpdateTitle(core.Source, title);
++                using (UiPerf.Measure("database: history title")) { Context.Db.History.UpdateTitle(core.Source, title); }
+             }
+             catch
+             {
+diff --git a/src/Armchro.App/Windows/MainWindow.xaml.cs b/src/Armchro.App/Windows/MainWindow.xaml.cs
+index 018f8f2..6907d5a 100644
+--- a/src/Armchro.App/Windows/MainWindow.xaml.cs
++++ b/src/Armchro.App/Windows/MainWindow.xaml.cs
+@@ -732,6 +732,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+ 
+     private void OnRequestBlocked(BrowserTab tab, BlockedRequest request)
+     {
++        using var perf = UiPerf.Measure("blocked request: shield and statistics");
+         tab.BlockedByCategory[request.Category] = tab.BlockedByCategory.TryGetValue(request.Category, out var n) ? n + 1 : 1;
+         if (tab == _activeTab)
+         {
+diff --git a/src/Armchro.Core/Navigation/DomainUtils.cs b/src/Armchro.Core/Navigation/DomainUtils.cs
+index 6fd86d3..5fe11ac 100644
+--- a/src/Armchro.Core/Navigation/DomainUtils.cs
++++ b/src/Armchro.Core/Navigation/DomainUtils.cs
+@@ -116,14 +116,64 @@ public static class DomainUtils
+         return labels.Length >= 2 ? labels[^2] + "." + labels[^1] : host;
+     }
+ 
+-    public static bool IsThirdParty(string requestHost, string? pageHost)
++    public static bool IsThirdParty(string requestHost, string? pageHost) => IsThirdParty(requestHost.AsSpan(), pageHost);
++
++    /// <summary>
++    /// Same result as comparing <see cref="GetRegistrableDomain"/> of both hosts, without allocating for ASCII host
++    /// names (every host the engine reports; checked for each ad-blocking rule with a third-party option).
++    /// </summary>
++    public static bool IsThirdParty(ReadOnlySpan<char> requestHost, string? pageHost)
+     {
+         if (string.IsNullOrEmpty(pageHost))
+         {
+             return true;
+         }
+ 
+-        return !string.Equals(GetRegistrableDomain(requestHost), GetRegistrableDomain(pageHost), StringComparison.OrdinalIgnoreCase);
++        if (System.Text.Ascii.IsValid(requestHost) && System.Text.Ascii.IsValid(pageHost)
++            && RegistrableDomainAscii(requestHost) is { } a && RegistrableDomainAscii(pageHost) is { } b)
++        {
++            return !requestHost.Slice(a.Start, a.Length).Equals(pageHost.AsSpan(b.Start, b.Length), StringComparison.OrdinalIgnoreCase);
++        }
++
++        return !string.Equals(GetRegistrableDomain(requestHost.ToString()), GetRegistrableDomain(pageHost), StringComparison.OrdinalIgnoreCase);
++    }
++
++    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> SuffixLookup = MultiLabelSuffixes.GetAlternateLookup<ReadOnlySpan<char>>();
++
++    /// <summary>
++    /// <see cref="GetRegistrableDomain"/> for an ASCII host, as a range of the (untrimmed) host; null when the host is
++    /// an IP address or has no dot (then the whole trimmed host is the result: the caller falls back to the full method).
++    /// </summary>
++    private static (int Start, int Length)? RegistrableDomainAscii(ReadOnlySpan<char> host)
++    {
++        var trimmed = host.TrimEnd('.');
++        if (trimmed.IsEmpty || !trimmed.Contains('.') || IPAddress.TryParse(trimmed.Trim("[]".AsSpan()), out _))
++        {
++            return null;
++        }
++
++        // Longest suffix first, as the original loop over labels does.
++        var start = 0;
++        while (true)
++        {
++            var dot = trimmed[start..].IndexOf('.');
++            if (dot < 0)
++            {
++                break;
++            }
++
++            var suffixStart = start + dot + 1;
++            if (SuffixLookup.Contains(trimmed[suffixStart..]))
++            {
++                return (start, trimmed.Length - start);
++            }
++
++            start = suffixStart;
++        }
++
++        var last = trimmed.LastIndexOf('.');
++        var secondLast = trimmed[..last].LastIndexOf('.');
++        return (secondLast + 1, trimmed.Length - secondLast - 1);
+     }
+ 
+     /// <summary>True when <paramref name="host"/> equals <paramref name="domain"/> or is a subdomain of it.</summary>
+diff --git b/src/Armchro.Core/Privacy/CompactRuleSets.cs b/src/Armchro.Core/Privacy/CompactRuleSets.cs
+new file mode 100644
+index 0000000..f3fc66e
+--- /dev/null
++++ b/src/Armchro.Core/Privacy/CompactRuleSets.cs
+@@ -0,0 +1,495 @@
++using System.Runtime.InteropServices;
++using System.Text;
++
++namespace Armchro.Core.Privacy;
++
++/// <summary>Array helpers for the compiled filter cache (raw little-endian arrays with a length).</summary>
++internal static class CacheArrays
++{
++    public static void Write<T>(BinaryWriter writer, T[] values)
++        where T : unmanaged
++    {
++        writer.Write(values.Length);
++        writer.Write(MemoryMarshal.AsBytes(values.AsSpan()));
++    }
++
++    public static T[] Read<T>(BinaryReader reader, int max)
++        where T : unmanaged
++    {
++        var length = reader.ReadInt32();
++        if (length < 0 || length > max)
++        {
++            throw new InvalidDataException("Array length out of range.");
++        }
++
++        var values = new T[length];
++        var bytes = MemoryMarshal.AsBytes(values.AsSpan());
++        if (reader.Read(bytes) != bytes.Length)
++        {
++            throw new EndOfStreamException();
++        }
++
++        return values;
++    }
++
++    /// <summary>Checks that item ends are increasing and inside the character array.</summary>
++    public static void CheckEnds(int[] ends, int charCount)
++    {
++        var previous = 0;
++        foreach (var end in ends)
++        {
++            if (end < previous || end > charCount)
++            {
++                throw new InvalidDataException("Damaged rule offsets.");
++            }
++
++            previous = end;
++        }
++
++        if (ends.Length > 0 && ends[^1] != charCount)
++        {
++            throw new InvalidDataException("Damaged rule offsets.");
++        }
++    }
++}
++
++/// <summary>
++/// Plain "||host^" rules and hosts-file entries (about 100,000 with the default lists), stored compactly: host names
++/// as one ASCII byte array with an open-addressing hash table instead of a dictionary of strings. Looked up once per
++/// host label of every request. Hosts with non-ASCII characters (rare) are kept in an ordinary dictionary.
++/// </summary>
++internal sealed class HostRuleSet
++{
++    private readonly byte[] _chars;
++    private readonly int[] _ends;
++    private readonly byte[] _flags; // bits 0-2: category, bit 3: also blocks documents
++    private readonly int[] _lists;
++    private readonly int[] _slots; // entry index + 1; 0 = empty
++    private readonly int _mask;
++    private readonly Dictionary<string, FilterEngine.HostEntry> _nonAscii;
++    private readonly Dictionary<string, FilterEngine.HostEntry>.AlternateLookup<ReadOnlySpan<char>> _nonAsciiLookup;
++
++    public HostRuleSet(Dictionary<string, FilterEngine.HostEntry> hosts)
++    {
++        _nonAscii = new Dictionary<string, FilterEngine.HostEntry>(StringComparer.Ordinal);
++        var ascii = new List<KeyValuePair<string, FilterEngine.HostEntry>>(hosts.Count);
++        var totalChars = 0;
++        foreach (var pair in hosts)
++        {
++            if (Ascii.IsValid(pair.Key))
++            {
++                ascii.Add(pair);
++                totalChars += pair.Key.Length;
++            }
++            else
++            {
++                _nonAscii[pair.Key] = pair.Value;
++            }
++        }
++
++        _nonAsciiLookup = _nonAscii.GetAlternateLookup<ReadOnlySpan<char>>();
++        _chars = new byte[totalChars];
++        _ends = new int[ascii.Count];
++        _flags = new byte[ascii.Count];
++        _lists = new int[ascii.Count];
++        var offset = 0;
++        for (var i = 0; i < ascii.Count; i++)
++        {
++            var (host, entry) = (ascii[i].Key, ascii[i].Value);
++            Encoding.ASCII.GetBytes(host, _chars.AsSpan(offset));
++            offset += host.Length;
++            _ends[i] = offset;
++            _flags[i] = (byte)((byte)entry.Category | (entry.IncludesDocument ? 8 : 0));
++            _lists[i] = entry.ListIndex;
++        }
++
++        (_slots, _mask) = BuildSlots(_chars, _ends);
++    }
++
++    private HostRuleSet(byte[] chars, int[] ends, byte[] flags, int[] lists, Dictionary<string, FilterEngine.HostEntry> nonAscii)
++    {
++        _chars = chars;
++        _ends = ends;
++        _flags = flags;
++        _lists = lists;
++        _nonAscii = nonAscii;
++        _nonAsciiLookup = _nonAscii.GetAlternateLookup<ReadOnlySpan<char>>();
++        (_slots, _mask) = BuildSlots(_chars, _ends);
++    }
++
++    /// <summary>Hash table over the stored hosts (string hash codes differ per process, so it is always built in memory).</summary>
++    private static (int[] Slots, int Mask) BuildSlots(byte[] chars, int[] ends)
++    {
++        var capacity = 16;
++        while (capacity < ends.Length * 2)
++        {
++            capacity <<= 1;
++        }
++
++        var slots = new int[capacity];
++        var mask = capacity - 1;
++        Span<char> buffer = stackalloc char[512];
++        for (var i = 0; i < ends.Length; i++)
++        {
++            var start = i == 0 ? 0 : ends[i - 1];
++            var length = ends[i] - start;
++            var host = length <= buffer.Length ? buffer[..length] : new char[length];
++            for (var k = 0; k < length; k++)
++            {
++                host[k] = (char)chars[start + k];
++            }
++
++            var slot = string.GetHashCode(host) & mask;
++            while (slots[slot] != 0)
++            {
++                slot = (slot + 1) & mask;
++            }
++
++            slots[slot] = i + 1;
++        }
++
++        return (slots, mask);
++    }
++
++    public void Write(BinaryWriter writer)
++    {
++        CacheArrays.Write(writer, _chars);
++        CacheArrays.Write(writer, _ends);
++        CacheArrays.Write(writer, _flags);
++        CacheArrays.Write(writer, _lists);
++        writer.Write(_nonAscii.Count);
++        foreach (var (host, entry) in _nonAscii)
++        {
++            writer.Write(host);
++            writer.Write((byte)entry.Category);
++            writer.Write(entry.ListIndex);
++            writer.Write(entry.IncludesDocument);
++        }
++    }
++
++    public static HostRuleSet Read(BinaryReader reader)
++    {
++        var chars = CacheArrays.Read<byte>(reader, 1 << 28);
++        var ends = CacheArrays.Read<int>(reader, 1 << 24);
++        var flags = CacheArrays.Read<byte>(reader, ends.Length);
++        var lists = CacheArrays.Read<int>(reader, ends.Length);
++        if (flags.Length != ends.Length || lists.Length != ends.Length || flags.Any(f => (f & 7) > (int)FilterCategory.Custom || f > 15))
++        {
++            throw new InvalidDataException("Damaged host rules.");
++        }
++
++        CacheArrays.CheckEnds(ends, chars.Length);
++        var nonAscii = new Dictionary<string, FilterEngine.HostEntry>(StringComparer.Ordinal);
++        var count = reader.ReadInt32();
++        for (var i = 0; i < count; i++)
++        {
++            nonAscii[reader.ReadString()] = new FilterEngine.HostEntry((FilterCategory)reader.ReadByte(), reader.ReadInt32(), reader.ReadBoolean());
++        }
++
++        return new HostRuleSet(chars, ends, flags, lists, nonAscii);
++    }
++
++    public int Count => _ends.Length + _nonAscii.Count;
++
++    /// <summary>Approximate memory used by the arrays (diagnostics).</summary>
++    public long Bytes => _chars.Length + (_ends.Length * 9L) + (_slots.Length * 4L);
++
++    public bool TryGet(ReadOnlySpan<char> host, out FilterEngine.HostEntry entry)
++    {
++        if (!Ascii.IsValid(host))
++        {
++            return _nonAsciiLookup.TryGetValue(host, out entry);
++        }
++
++        var slot = string.GetHashCode(host) & _mask;
++        while (true)
++        {
++            var index = _slots[slot] - 1;
++            if (index < 0)
++            {
++                entry = default;
++                return false;
++            }
++
++            var start = index == 0 ? 0 : _ends[index - 1];
++            if (_ends[index] - start == host.Length && EqualsAscii(_chars.AsSpan(start, host.Length), host))
++            {
++                var flags = _flags[index];
++                entry = new FilterEngine.HostEntry((FilterCategory)(flags & 7), _lists[index], (flags & 8) != 0);
++                return true;
++            }
++
++            slot = (slot + 1) & _mask;
++        }
++    }
++
++    internal static bool EqualsAscii(ReadOnlySpan<byte> stored, ReadOnlySpan<char> value)
++    {
++        for (var i = 0; i < stored.Length; i++)
++        {
++            if (stored[i] != value[i])
++            {
++                return false;
++            }
++        }
++
++        return true;
++    }
++}
++
++/// <summary>
++/// Plain "||host/path" rules without options (most of the URLhaus malware list: 160,000 rules, 68,000 of them under
++/// raw.githubusercontent.com and 58,000 under github.com). The rules of a host are sorted by path, so the rules whose
++/// path is a prefix of a request's path are found by binary search instead of comparing every rule of the host
++/// (0.3.0 compared up to 68,000 rules for each request to GitHub). Paths are stored as one ASCII byte array.
++/// When several rules match, the one added first wins, exactly as before (same list, category and rule text).
++/// </summary>
++internal sealed class PathRuleSet
++{
++    private const byte DocumentFlag = 8;
++    private const byte TrailingSeparatorFlag = 16;
++    private const byte EndAnchorFlag = 32;
++
++    private readonly byte[] _chars;
++    private readonly int[] _ends;
++    private readonly int[] _order; // order in which the rules were added (the first matching rule wins)
++    private readonly byte[] _flags; // bits 0-2: category, 3: document, 4: trailing separator, 5: end anchor
++    private readonly int[] _lists;
++    private readonly Dictionary<string, (int First, int Count)> _hosts;
++    private readonly Dictionary<string, (int First, int Count)>.AlternateLookup<ReadOnlySpan<char>> _hostLookup;
++
++    public readonly record struct Rule(string Host, string Path, FilterCategory Category, int ListIndex, bool IncludesDocument, bool TrailingSeparator, bool EndAnchor, int Order);
++
++    /// <param name="rules">Rules with ASCII paths, in the order they were added.</param>
++    public PathRuleSet(List<Rule> rules)
++    {
++        var sorted = rules
++            .OrderBy(r => r.Host, StringComparer.Ordinal)
++            .ThenBy(r => r.Path, StringComparer.Ordinal)
++            .ThenBy(r => r.Order)
++            .ToList();
++        _chars = new byte[sorted.Sum(r => r.Path.Length)];
++        _ends = new int[sorted.Count];
++        _order = new int[sorted.Count];
++        _flags = new byte[sorted.Count];
++        _lists = new int[sorted.Count];
++        _hosts = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
++        var offset = 0;
++        for (var i = 0; i < sorted.Count; i++)
++        {
++            var r = sorted[i];
++            Encoding.ASCII.GetBytes(r.Path, _chars.AsSpan(offset));
++            offset += r.Path.Length;
++            _ends[i] = offset;
++            _order[i] = r.Order;
++            _lists[i] = r.ListIndex;
++            _flags[i] = (byte)((byte)r.Category | (r.IncludesDocument ? DocumentFlag : 0) | (r.TrailingSeparator ? TrailingSeparatorFlag : 0) | (r.EndAnchor ? EndAnchorFlag : 0));
++            if (_hosts.TryGetValue(r.Host, out var range))
++            {
++                _hosts[r.Host] = (range.First, range.Count + 1);
++            }
++            else
++            {
++                _hosts[r.Host] = (i, 1);
++            }
++        }
++
++        _hostLookup = _hosts.GetAlternateLookup<ReadOnlySpan<char>>();
++    }
++
++    private PathRuleSet(byte[] chars, int[] ends, int[] order, byte[] flags, int[] lists, Dictionary<string, (int First, int Count)> hosts)
++    {
++        _chars = chars;
++        _ends = ends;
++        _order = order;
++        _flags = flags;
++        _lists = lists;
++        _hosts = hosts;
++        _hostLookup = _hosts.GetAlternateLookup<ReadOnlySpan<char>>();
++    }
++
++    public void Write(BinaryWriter writer)
++    {
++        CacheArrays.Write(writer, _chars);
++        CacheArrays.Write(writer, _ends);
++        CacheArrays.Write(writer, _order);
++        CacheArrays.Write(writer, _flags);
++        CacheArrays.Write(writer, _lists);
++        writer.Write(_hosts.Count);
++        foreach (var (host, (first, count)) in _hosts)
++        {
++            writer.Write(host);
++            writer.Write(first);
++            writer.Write(count);
++        }
++    }
++
++    public static PathRuleSet Read(BinaryReader reader)
++    {
++        var chars = CacheArrays.Read<byte>(reader, 1 << 28);
++        var ends = CacheArrays.Read<int>(reader, 1 << 24);
++        var order = CacheArrays.Read<int>(reader, ends.Length);
++        var flags = CacheArrays.Read<byte>(reader, ends.Length);
++        var lists = CacheArrays.Read<int>(reader, ends.Length);
++        if (order.Length != ends.Length || flags.Length != ends.Length || lists.Length != ends.Length || flags.Any(f => (f & 7) > (int)FilterCategory.Custom || f > 63))
++        {
++            throw new InvalidDataException("Damaged path rules.");
++        }
++
++        CacheArrays.CheckEnds(ends, chars.Length);
++        var hosts = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
++        var count = reader.ReadInt32();
++        for (var i = 0; i < count; i++)
++        {
++            var host = reader.ReadString();
++            var first = reader.ReadInt32();
++            var length = reader.ReadInt32();
++            if (first < 0 || length <= 0 || first + length > ends.Length)
++            {
++                throw new InvalidDataException("Damaged path rule hosts.");
++            }
++
++            hosts[host] = (first, length);
++        }
++
++        return new PathRuleSet(chars, ends, order, flags, lists, hosts);
++    }
++
++    public int Count => _ends.Length;
++
++    public int HostCount => _hosts.Count;
++
++    public long Bytes => _chars.Length + (_ends.Length * 13L);
++
++    public bool HasHost(ReadOnlySpan<char> host) => _hostLookup.ContainsKey(host);
++
++    /// <summary>The first-added rule of <paramref name="host"/> that matches; -1 when none does.</summary>
++    public int Find(ReadOnlySpan<char> host, string lowerUrl, int hostEnd, CategoryMask enabled, ResourceType type)
++    {
++        if (!_hostLookup.TryGetValue(host, out var range))
++        {
++            return -1;
++        }
++
++        var query = lowerUrl.AsSpan(hostEnd);
++        var end = range.First + range.Count;
++        var best = -1;
++        var length = query.Length;
++        while (length > 0)
++        {
++            var q = query[..length];
++            var index = UpperBound(range.First, end, q) - 1; // last rule whose path is <= q
++            if (index < range.First)
++            {
++                break;
++            }
++
++            var path = Path(index);
++            var common = CommonPrefix(path, q);
++            if (common < path.Length)
++            {
++                // Every rule whose path is a prefix of q sorts between that path and q, so it is also a prefix of
++                // both: only paths no longer than the common part are left.
++                length = common;
++                continue;
++            }
++
++            // The path is a prefix of the request: check it and the other rules with the same path.
++            for (var i = index; i >= range.First && (i == index || SamePath(i, index)); i--)
++            {
++                if (Matches(i, lowerUrl, hostEnd, enabled, type) && (best < 0 || _order[i] < _order[best]))
++                {
++                    best = i;
++                }
++            }
++
++            length = path.Length - 1;
++        }
++
++        return best;
++    }
++
++    public FilterCategory Category(int rule) => (FilterCategory)(_flags[rule] & 7);
++
++    public int ListIndex(int rule) => _lists[rule];
++
++    /// <summary>The position in which the rule was added (tests).</summary>
++    public int Order(int rule) => _order[rule];
++
++    public string Describe(int rule, ReadOnlySpan<char> host)
++        => "||" + host.ToString() + Encoding.ASCII.GetString(Path(rule)) + ((_flags[rule] & TrailingSeparatorFlag) != 0 ? "^" : string.Empty)
++           + ((_flags[rule] & EndAnchorFlag) != 0 ? "|" : string.Empty);
++
++    private ReadOnlySpan<byte> Path(int rule)
++    {
++        var start = rule == 0 ? 0 : _ends[rule - 1];
++        return _chars.AsSpan(start, _ends[rule] - start);
++    }
++
++    private bool SamePath(int a, int b) => Path(a).SequenceEqual(Path(b));
++
++    /// <summary>Same conditions as before: category enabled, documents only for document rules, separator and end anchor.</summary>
++    private bool Matches(int rule, string lowerUrl, int hostEnd, CategoryMask enabled, ResourceType type)
++    {
++        var flags = _flags[rule];
++        if ((enabled & ((FilterCategory)(flags & 7)).ToMask()) == 0 || (type == ResourceType.Document && (flags & DocumentFlag) == 0))
++        {
++            return false;
++        }
++
++        var end = hostEnd + Path(rule).Length; // the path itself is a prefix of the request (checked by the caller)
++        var trailing = (flags & TrailingSeparatorFlag) != 0;
++        if ((flags & EndAnchorFlag) != 0)
++        {
++            return end == lowerUrl.Length || (trailing && end == lowerUrl.Length - 1 && PatternMatcher.IsSeparator(lowerUrl[end]));
++        }
++
++        return !trailing || end == lowerUrl.Length || PatternMatcher.IsSeparator(lowerUrl[end]);
++    }
++
++    private int UpperBound(int low, int high, ReadOnlySpan<char> q)
++    {
++        while (low < high)
++        {
++            var mid = (low + high) >>> 1;
++            if (Compare(Path(mid), q) <= 0)
++            {
++                low = mid + 1;
++            }
++            else
++            {
++                high = mid;
++            }
++        }
++
++        return low;
++    }
++
++    /// <summary>Ordinal comparison of an ASCII path with request characters (UTF-16 code units, like string.CompareOrdinal).</summary>
++    private static int Compare(ReadOnlySpan<byte> path, ReadOnlySpan<char> q)
++    {
++        var n = Math.Min(path.Length, q.Length);
++        for (var i = 0; i < n; i++)
++        {
++            var diff = path[i] - q[i];
++            if (diff != 0)
++            {
++                return diff;
++            }
++        }
++
++        return path.Length - q.Length;
++    }
++
++    private static int CommonPrefix(ReadOnlySpan<byte> path, ReadOnlySpan<char> q)
++    {
++        var n = Math.Min(path.Length, q.Length);
++        var i = 0;
++        while (i < n && path[i] == q[i])
++        {
++            i++;
++        }
++
++        return i;
++    }
++}
+diff --git b/src/Armchro.Core/Privacy/EngineCache.cs b/src/Armchro.Core/Privacy/EngineCache.cs
+new file mode 100644
+index 0000000..95e32c8
+--- /dev/null
++++ b/src/Armchro.Core/Privacy/EngineCache.cs
+@@ -0,0 +1,157 @@
++using System.Security.Cryptography;
++using System.Text;
++using Armchro.Core.Logging;
++
++namespace Armchro.Core.Privacy;
++
++/// <summary>
++/// Compiled copy of the filter engine on disk (FilterLists\engine.cache), so a normal start does not parse the
++/// 20 MB of list text again. Measured in 0.3.0/0.4.0 development: parsing allocated ~360 MB during startup and the
++/// resulting garbage collections paused the interface thread for ~250 ms before the window appeared.
++/// <para>
++/// The ~270,000 plain host and host+path rules are stored as their ready-made arrays; the remaining rules (options,
++/// wildcards, element hiding) are stored as their original lines and parsed again, in their original order, so the
++/// loaded engine is identical to a freshly built one (verified by tests and by the benchmark corpus).
++/// </para>
++/// <para>
++/// The cache is used only when its key matches: the exact Armchro.Core build (module version id, so any parser or
++/// engine change invalidates it), the cache format, and for every enabled list, in order, its name, category and a
++/// SHA-256 of its exact text. The file ends with a SHA-256 of its own contents; a damaged, truncated or mismatching
++/// file is ignored and the engine is built from the lists (and the cache written again).
++/// </para>
++/// </summary>
++public static class EngineCache
++{
++    private const string Magic = "ARMCHRO-FILTER-ENGINE";
++    private const int FormatVersion = 1;
++
++    public sealed record ListSource(string Name, FilterCategory Category, string? BuiltInText, string? FilePath);
++
++    /// <summary>Key of the inputs; null when a list file cannot be read (then nothing is cached).</summary>
++    public static string? ComputeKey(IReadOnlyList<ListSource> lists)
++    {
++        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
++        void Add(string text) => hash.AppendData(Encoding.UTF8.GetBytes(text + "\n"));
++        Add(Magic);
++        Add(FormatVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
++        Add(typeof(EngineCache).Assembly.ManifestModule.ModuleVersionId.ToString());
++        foreach (var list in lists)
++        {
++            Add(list.Name);
++            Add(((int)list.Category).ToString(System.Globalization.CultureInfo.InvariantCulture));
++            try
++            {
++                var bytes = list.BuiltInText is { } text ? Encoding.UTF8.GetBytes(text) : File.ReadAllBytes(list.FilePath!);
++                Add(Convert.ToHexString(SHA256.HashData(bytes)));
++            }
++            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
++            {
++                return null;
++            }
++        }
++
++        return Convert.ToHexString(hash.GetHashAndReset());
++    }
++
++    internal static void Save(string path, string key, FilterEngine engine, FilterEngineBuilder.CacheData data)
++    {
++        var temp = path + ".tmp";
++        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
++        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
++        {
++            writer.Write(Magic);
++            writer.Write(FormatVersion);
++            writer.Write(key);
++            writer.Write(data.ListNames.Count);
++            for (var i = 0; i < data.ListNames.Count; i++)
++            {
++                writer.Write(data.ListNames[i]);
++                writer.Write(data.ListStats[i].NetworkRules);
++                writer.Write(data.ListStats[i].CosmeticRules);
++                writer.Write(data.ListStats[i].Unsupported);
++                writer.Write((byte)data.ListCategories[i]);
++            }
++
++            writer.Write(data.NetworkCount);
++            writer.Write(data.CosmeticCount);
++            writer.Write(data.UnsupportedCount);
++            engine.WriteCompactSets(writer);
++            writer.Write(data.Residual.Count);
++            foreach (var (listIndex, line) in data.Residual)
++            {
++                writer.Write(listIndex);
++                writer.Write(line);
++            }
++
++            writer.Flush();
++            stream.Position = 0;
++            var digest = SHA256.HashData(stream);
++            stream.Position = stream.Length;
++            stream.Write(digest);
++        }
++
++        File.Move(temp, path, overwrite: true);
++    }
++
++    /// <summary>The cached engine when the file exists, is intact and matches <paramref name="key"/>.</summary>
++    internal static FilterEngine? TryLoad(string path, string key, out IReadOnlyList<FilterEngineBuilder.ListStats> stats)
++    {
++        stats = Array.Empty<FilterEngineBuilder.ListStats>();
++        if (!File.Exists(path))
++        {
++            return null;
++        }
++
++        try
++        {
++            var bytes = File.ReadAllBytes(path);
++            if (bytes.Length < 64 || !SHA256.HashData(bytes.AsSpan(0, bytes.Length - 32)).AsSpan().SequenceEqual(bytes.AsSpan(bytes.Length - 32)))
++            {
++                Log.Warn("The compiled filter cache is damaged; the lists are parsed again.");
++                return null;
++            }
++
++            using var reader = new BinaryReader(new MemoryStream(bytes, 0, bytes.Length - 32, writable: false), Encoding.UTF8);
++            if (reader.ReadString() != Magic || reader.ReadInt32() != FormatVersion || reader.ReadString() != key)
++            {
++                return null; // lists, settings or Armchro changed
++            }
++
++            var listCount = reader.ReadInt32();
++            var names = new List<string>(listCount);
++            var categories = new List<FilterCategory>(listCount);
++            var listStats = new List<FilterEngineBuilder.ListStats>(listCount);
++            for (var i = 0; i < listCount; i++)
++            {
++                names.Add(reader.ReadString());
++                listStats.Add(new FilterEngineBuilder.ListStats(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32()));
++                categories.Add((FilterCategory)reader.ReadByte());
++            }
++
++            var network = reader.ReadInt32();
++            var cosmetic = reader.ReadInt32();
++            var unsupported = reader.ReadInt32();
++            var hosts = HostRuleSet.Read(reader);
++            var paths = PathRuleSet.Read(reader);
++            var residualCount = reader.ReadInt32();
++            var residual = new List<(int, string)>(residualCount);
++            for (var i = 0; i < residualCount; i++)
++            {
++                residual.Add((reader.ReadInt32(), reader.ReadString()));
++            }
++
++            if (reader.BaseStream.Position != reader.BaseStream.Length)
++            {
++                return null;
++            }
++
++            stats = listStats;
++            return FilterEngineBuilder.FromCache(names, categories, residual, hosts, paths, network, cosmetic, unsupported);
++        }
++        catch (Exception ex) when (ex is IOException or EndOfStreamException or InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException or FormatException)
++        {
++            Log.Warn("The compiled filter cache could not be read; the lists are parsed again.", ex);
++            return null;
++        }
++    }
++}
+diff --git a/src/Armchro.Core/Privacy/FilterEngine.cs b/src/Armchro.Core/Privacy/FilterEngine.cs
+index 8f0b935..aef085f 100644
+--- a/src/Armchro.Core/Privacy/FilterEngine.cs
++++ b/src/Armchro.Core/Privacy/FilterEngine.cs
+@@ -17,35 +17,8 @@ public sealed class FilterEngine
+     /// <summary>A plain "||host^" rule or hosts-file entry. The rule text is rebuilt on demand to save memory.</summary>
+     internal readonly record struct HostEntry(FilterCategory Category, int ListIndex, bool IncludesDocument);
+ 
+-    /// <summary>
+-    /// A plain "||host/path" rule without options or wildcards (most malware URL lists consist of these).
+-    /// Stored compactly under its host instead of as a full <see cref="NetworkFilter"/>.
+-    /// </summary>
+-    internal readonly record struct PathRule(string Path, FilterCategory Category, int ListIndex, bool IncludesDocument, bool TrailingSeparator, bool EndAnchor)
+-    {
+-        public bool Matches(string lowerUrl, int hostEnd)
+-        {
+-            if (hostEnd + Path.Length > lowerUrl.Length || string.CompareOrdinal(lowerUrl, hostEnd, Path, 0, Path.Length) != 0)
+-            {
+-                return false;
+-            }
+-
+-            var end = hostEnd + Path.Length;
+-            if (EndAnchor)
+-            {
+-                return end == lowerUrl.Length || (TrailingSeparator && end == lowerUrl.Length - 1 && PatternMatcher.IsSeparator(lowerUrl[end]));
+-            }
+-
+-            return !TrailingSeparator || end == lowerUrl.Length || PatternMatcher.IsSeparator(lowerUrl[end]);
+-        }
+-
+-        public string Describe(string host) => "||" + host + Path + (TrailingSeparator ? "^" : string.Empty) + (EndAnchor ? "|" : string.Empty);
+-    }
+-
+-    private readonly Dictionary<string, HostEntry> _simpleHosts;
+-    private readonly Dictionary<string, HostEntry>.AlternateLookup<ReadOnlySpan<char>> _simpleHostsLookup;
+-    private readonly Dictionary<string, PathRule[]> _pathRules;
+-    private readonly Dictionary<string, PathRule[]>.AlternateLookup<ReadOnlySpan<char>> _pathRulesLookup;
++    private readonly HostRuleSet _simpleHosts;
++    private readonly PathRuleSet _pathRules;
+     private readonly Dictionary<string, List<NetworkFilter>> _hostFilters;
+     private readonly Dictionary<string, List<NetworkFilter>>.AlternateLookup<ReadOnlySpan<char>> _hostFiltersLookup;
+     private readonly Dictionary<string, List<NetworkFilter>> _tokenFilters;
+@@ -66,8 +39,8 @@ public sealed class FilterEngine
+     private string? _genericCss;
+ 
+     internal FilterEngine(
+-        Dictionary<string, HostEntry> simpleHosts,
+-        Dictionary<string, PathRule[]> pathRules,
++        HostRuleSet simpleHosts,
++        PathRuleSet pathRules,
+         Dictionary<string, List<NetworkFilter>> hostFilters,
+         Dictionary<string, List<NetworkFilter>> tokenFilters,
+         List<NetworkFilter> untokenized,
+@@ -84,9 +57,7 @@ public sealed class FilterEngine
+         int unsupportedCount)
+     {
+         _simpleHosts = simpleHosts;
+-        _simpleHostsLookup = simpleHosts.GetAlternateLookup<ReadOnlySpan<char>>();
+         _pathRules = pathRules;
+-        _pathRulesLookup = pathRules.GetAlternateLookup<ReadOnlySpan<char>>();
+         _hostFilters = hostFilters;
+         _hostFiltersLookup = hostFilters.GetAlternateLookup<ReadOnlySpan<char>>();
+         _tokenFilters = tokenFilters;
+@@ -115,6 +86,16 @@ public sealed class FilterEngine
+ 
+     public int UnsupportedRuleCount { get; }
+ 
++    /// <summary>Writes the plain host and host+path rules into the compiled cache (<see cref="EngineCache"/>).</summary>
++    internal void WriteCompactSets(BinaryWriter writer)
++    {
++        _simpleHosts.Write(writer);
++        _pathRules.Write(writer);
++    }
++
++    /// <summary>Plain host rules, host+path rules and hosts with path rules (diagnostics and tests).</summary>
++    internal (int Hosts, int PathRules, int PathHosts) CompactCounts => (_simpleHosts.Count, _pathRules.Count, _pathRules.HostCount);
++
+     public string ListName(int index) => index >= 0 && index < _listNames.Count ? _listNames[index] : "Unknown list";
+ 
+     /// <summary>Checks a request. <paramref name="pageHost"/> is the host of the top-level page making it.</summary>
+@@ -134,7 +115,7 @@ public sealed class FilterEngine
+         var probe = host;
+         while (hostHit is null)
+         {
+-            if (_simpleHostsLookup.TryGetValue(probe, out var entry)
++            if (_simpleHosts.TryGet(probe, out var entry)
+                 && (enabled & entry.Category.ToMask()) != 0
+                 && (type != ResourceType.Document || entry.IncludesDocument))
+             {
+@@ -142,22 +123,11 @@ public sealed class FilterEngine
+                 break;
+             }
+ 
+-            if (_pathRulesLookup.TryGetValue(probe, out var pathRules))
++            var pathRule = _pathRules.Find(probe, lower, hostEnd, enabled, type);
++            if (pathRule >= 0)
+             {
+-                foreach (var rule in pathRules)
+-                {
+-                    if ((enabled & rule.Category.ToMask()) != 0 && (type != ResourceType.Document || rule.IncludesDocument)
+-                        && rule.Matches(lower, hostEnd))
+-                    {
+-                        hostHit = new BlockResult(true, rule.Category, rule.Describe(probe.ToString()), rule.ListIndex);
+-                        break;
+-                    }
+-                }
+-
+-                if (hostHit != null)
+-                {
+-                    break;
+-                }
++                hostHit = new BlockResult(true, _pathRules.Category(pathRule), _pathRules.Describe(pathRule, probe), _pathRules.ListIndex(pathRule));
++                break;
+             }
+ 
+             var dot = probe.IndexOf('.');
+@@ -524,7 +494,7 @@ public sealed class FilterEngineBuilder
+     };
+ 
+     private readonly Dictionary<string, FilterEngine.HostEntry> _simpleHosts = new(StringComparer.Ordinal);
+-    private readonly Dictionary<string, List<FilterEngine.PathRule>> _pathRules = new(StringComparer.Ordinal);
++    private readonly List<PathRuleSet.Rule> _pathRules = new();
+     private readonly Dictionary<string, List<NetworkFilter>> _hostFilters = new(StringComparer.Ordinal);
+     private readonly Dictionary<string, List<NetworkFilter>> _tokenFilters = new(StringComparer.Ordinal);
+     private readonly List<NetworkFilter> _untokenized = new();
+@@ -537,12 +507,67 @@ public sealed class FilterEngineBuilder
+     private readonly Dictionary<string, List<string>> _specificSelectors = new(StringComparer.Ordinal);
+     private readonly Dictionary<string, HashSet<string>> _selectorExclusions = new(StringComparer.Ordinal);
+     private readonly List<string> _listNames = new();
++    private readonly List<FilterCategory> _listCategories = new();
++    private readonly List<ListStats> _listStats = new();
++    private List<(int ListIndex, string Line)>? _residual;
+     private int _networkCount;
+     private int _cosmeticCount;
+     private int _unsupportedCount;
+ 
+     public sealed record ListStats(int NetworkRules, int CosmeticRules, int Unsupported);
+ 
++    /// <summary>What the compiled cache stores besides the compact rule sets.</summary>
++    internal sealed record CacheData(IReadOnlyList<string> ListNames, IReadOnlyList<FilterCategory> ListCategories, IReadOnlyList<ListStats> ListStats,
++        IReadOnlyList<(int ListIndex, string Line)> Residual, int NetworkCount, int CosmeticCount, int UnsupportedCount);
++
++    /// <summary>Keeps the lines that are not plain host or host+path rules, so the engine can be written to the compiled cache.</summary>
++    internal void RecordResidualLines() => _residual ??= new();
++
++    internal CacheData? GetCacheData()
++        => _residual is null ? null : new CacheData(_listNames.ToList(), _listCategories.ToList(), _listStats.ToList(), _residual, _networkCount, _cosmeticCount, _unsupportedCount);
++
++    /// <summary>
++    /// Rebuilds an engine from the compiled cache: the ready-made host and host+path rules, and the other rules parsed
++    /// again from their original lines, in their original order, under their original list.
++    /// </summary>
++    internal static FilterEngine FromCache(IReadOnlyList<string> listNames, IReadOnlyList<FilterCategory> categories, IReadOnlyList<(int ListIndex, string Line)> residual,
++        HostRuleSet hosts, PathRuleSet paths, int networkCount, int cosmeticCount, int unsupportedCount)
++    {
++        var builder = new FilterEngineBuilder();
++        builder._listNames.AddRange(listNames);
++        foreach (var (listIndex, line) in residual)
++        {
++            if (listIndex < 0 || listIndex >= listNames.Count)
++            {
++                throw new InvalidDataException("Damaged cached rule.");
++            }
++
++            var parsed = FilterParser.Parse(line, categories[listIndex], listIndex);
++            var compact = parsed.Kind switch
++            {
++                LineKind.Network => builder.AddNetwork(parsed.Network!),
++                LineKind.Cosmetic => builder.AddCosmeticReturningFalse(parsed.Cosmetic!),
++                _ => true,
++            };
++            if (compact)
++            {
++                // A stored line that is now a plain host rule: the cache does not belong to this parser.
++                throw new InvalidDataException("Cached rule does not match the parser.");
++            }
++        }
++
++        builder._networkCount = networkCount;
++        builder._cosmeticCount = cosmeticCount;
++        builder._unsupportedCount = unsupportedCount;
++        return builder.Build(hosts, paths);
++    }
++
++    private bool AddCosmeticReturningFalse(CosmeticRule rule)
++    {
++        AddCosmetic(rule);
++        return false;
++    }
++
+     /// <summary>Adds a list; returns rule statistics for it.</summary>
+     public ListStats AddList(string name, FilterCategory category, string text)
+         => AddLines(name, category, ReadLines(text));
+@@ -560,6 +585,7 @@ public sealed class FilterEngineBuilder
+ 
+         var listIndex = _listNames.Count;
+         _listNames.Add(name);
++        _listCategories.Add(category);
+         int network = 0, cosmetic = 0, unsupported = 0;
+ 
+         foreach (var line in lines)
+@@ -572,11 +598,16 @@ public sealed class FilterEngineBuilder
+                     network++;
+                     break;
+                 case LineKind.Network:
+-                    AddNetwork(parsed.Network!);
++                    if (!AddNetwork(parsed.Network!))
++                    {
++                        _residual?.Add((listIndex, line));
++                    }
++
+                     network++;
+                     break;
+                 case LineKind.Cosmetic:
+                     AddCosmetic(parsed.Cosmetic!);
++                    _residual?.Add((listIndex, line));
+                     cosmetic++;
+                     break;
+                 case LineKind.Unsupported:
+@@ -588,7 +619,9 @@ public sealed class FilterEngineBuilder
+         _networkCount += network;
+         _cosmeticCount += cosmetic;
+         _unsupportedCount += unsupported;
+-        return new ListStats(network, cosmetic, unsupported);
++        var stats = new ListStats(network, cosmetic, unsupported);
++        _listStats.Add(stats);
++        return stats;
+     }
+ 
+     private static IEnumerable<string> ReadLines(string text)
+@@ -604,7 +637,9 @@ public sealed class FilterEngineBuilder
+     /// Creates the engine. The builder hands its collections over without copying (halving peak memory for
+     /// large lists), so it cannot be used again afterwards.
+     /// </summary>
+-    public FilterEngine Build()
++    public FilterEngine Build() => Build(null, null);
++
++    private FilterEngine Build(HostRuleSet? cachedHosts, PathRuleSet? cachedPaths)
+     {
+         if (_built)
+         {
+@@ -618,15 +653,12 @@ public sealed class FilterEngineBuilder
+             list.TrimExcess();
+         }
+ 
+-        var pathRules = new Dictionary<string, FilterEngine.PathRule[]>(_pathRules.Count, StringComparer.Ordinal);
+-        foreach (var (host, rules) in _pathRules)
+-        {
+-            pathRules[host] = rules.ToArray();
+-        }
+-
++        var simpleHosts = cachedHosts ?? new HostRuleSet(_simpleHosts);
++        _simpleHosts.Clear();
++        var pathRules = cachedPaths ?? new PathRuleSet(_pathRules);
+         _pathRules.Clear();
+         return new FilterEngine(
+-            _simpleHosts,
++            simpleHosts,
+             pathRules,
+             _hostFilters,
+             _tokenFilters,
+@@ -683,28 +715,26 @@ public sealed class FilterEngineBuilder
+             path = path[..^1];
+         }
+ 
+-        if (path.Contains('^') || !host.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
++        // Paths with non-ASCII characters (rare) stay ordinary rules; the compact store keeps one byte per character.
++        if (path.Contains('^') || !System.Text.Ascii.IsValid(path) || !host.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+         {
+             return false;
+         }
+ 
+-        if (!_pathRules.TryGetValue(host, out var list))
+-        {
+-            _pathRules[host] = list = new List<FilterEngine.PathRule>(1);
+-        }
+-
+-        list.Add(new FilterEngine.PathRule(path, filter.Category, filter.ListIndex, filter.Types.HasFlag(ResourceType.Document), trailingSeparator, filter.EndAnchor));
++        _pathRules.Add(new PathRuleSet.Rule(host, path, filter.Category, filter.ListIndex, filter.Types.HasFlag(ResourceType.Document),
++            trailingSeparator, filter.EndAnchor, _pathRules.Count));
+         return true;
+     }
+ 
+-    private void AddNetwork(NetworkFilter filter)
++    /// <summary>Adds a network rule; true when it became a plain host or host+path rule (the compact sets).</summary>
++    private bool AddNetwork(NetworkFilter filter)
+     {
+         if (filter.IsException && filter.PageFlags != PageExceptionFlags.None)
+         {
+             _pageExceptions.Add(filter);
+             if (filter.Types == ResourceType.None)
+             {
+-                return;
++                return false;
+             }
+         }
+ 
+@@ -718,12 +748,12 @@ public sealed class FilterEngineBuilder
+                 _simpleHosts[filter.Hostname] = new FilterEngine.HostEntry(filter.Category, filter.ListIndex, includesDocument);
+             }
+ 
+-            return;
++            return true;
+         }
+ 
+         if (TryAddPathRule(filter))
+         {
+-            return;
++            return true;
+         }
+ 
+         if (filter.Hostname != null)
+@@ -735,14 +765,14 @@ public sealed class FilterEngineBuilder
+             }
+ 
+             list.Add(filter);
+-            return;
++            return false;
+         }
+ 
+         var token = PickToken(filter);
+         if (token is null)
+         {
+             (filter.IsException ? _exceptionUntokenized : _untokenized).Add(filter);
+-            return;
++            return false;
+         }
+ 
+         var buckets = filter.IsException ? _exceptionTokenFilters : _tokenFilters;
+@@ -752,6 +782,7 @@ public sealed class FilterEngineBuilder
+         }
+ 
+         bucket.Add(filter);
++        return false;
+     }
+ 
+     private void AddCosmetic(CosmeticRule rule)
+diff --git a/src/Armchro.Core/Privacy/FilterListManager.cs b/src/Armchro.Core/Privacy/FilterListManager.cs
+index 921fae5..0fceb32 100644
+--- a/src/Armchro.Core/Privacy/FilterListManager.cs
++++ b/src/Armchro.Core/Privacy/FilterListManager.cs
+@@ -16,6 +16,9 @@ public sealed class FilterListManager : IDisposable
+     private readonly Action _saveSettings;
+     private readonly HttpClient _http;
+     private readonly SemaphoreSlim _gate = new(1, 1);
++    private readonly SemaphoreSlim _cacheGate = new(1, 1);
++    private int _buildGeneration;
++    private Task _cacheWritten = Task.CompletedTask;
+ 
+     public FilterListManager(AppSettings settings, Action saveSettings, HttpMessageHandler? handler = null)
+     {
+@@ -78,12 +81,16 @@ public sealed class FilterListManager : IDisposable
+     /// <param name="lowPriority">Build on a below-normal priority thread so it never competes with the interface.</param>
+     public async Task RebuildAsync(bool lowPriority = false)
+     {
++        Action? writeCache = null;
++        var generation = 0;
+         await _gate.WaitAsync().ConfigureAwait(false);
+         try
+         {
+-            var engine = lowPriority ? await RunLowPriority(BuildEngine).ConfigureAwait(false) : await Task.Run(BuildEngine).ConfigureAwait(false);
++            var (engine, write) = lowPriority ? await RunLowPriority(BuildEngine).ConfigureAwait(false) : await Task.Run(BuildEngine).ConfigureAwait(false);
+             Engine = engine;
+             LastBuilt = DateTimeOffset.Now;
++            generation = Interlocked.Increment(ref _buildGeneration);
++            writeCache = write;
+             Log.Info($"Filter engine built: {engine.NetworkRuleCount} network rules, {engine.CosmeticRuleCount} cosmetic rules, {engine.UnsupportedRuleCount} skipped.");
+         }
+         finally
+@@ -93,6 +100,42 @@ public sealed class FilterListManager : IDisposable
+         }
+ 
+         EngineChanged?.Invoke(this, EventArgs.Empty);
++
++        // Written only after the new engine is in use: on a first start pages wait for the full lists, and writing
++        // the cache (about 19 MB plus its SHA-256) before that measurably delayed the first page.
++        if (writeCache is not null)
++        {
++            _cacheWritten = WriteCacheAsync(writeCache, generation);
++        }
++    }
++
++    /// <summary>Completes when the compiled cache of the latest build has been written or skipped (for tests).</summary>
++    public Task CacheWritten => _cacheWritten;
++
++    private async Task WriteCacheAsync(Action write, int generation)
++    {
++        await _cacheGate.WaitAsync().ConfigureAwait(false);
++        try
++        {
++            // A newer engine was built meanwhile: its own write (or its loaded cache) is the current one.
++            if (generation == Volatile.Read(ref _buildGeneration))
++            {
++                await RunLowPriority(() =>
++                {
++                    write();
++                    return true;
++                }).ConfigureAwait(false);
++            }
++        }
++        catch (Exception ex)
++        {
++            // The cache only saves time: never let it affect the engine that was just built.
++            Log.Warn("The compiled filter cache could not be written; the lists are parsed at the next start.", ex);
++        }
++        finally
++        {
++            _cacheGate.Release();
++        }
+     }
+ 
+     private static Task<T> RunLowPriority<T>(Func<T> work)
+@@ -263,7 +306,8 @@ public sealed class FilterListManager : IDisposable
+         _ => null,
+     };
+ 
+-    private FilterEngine BuildEngine()
++    /// <returns>The engine and, if it was parsed from the lists, the action that writes its compiled cache.</returns>
++    private (FilterEngine Engine, Action? WriteCache) BuildEngine()
+     {
+ #if ARMCHRO_TESTHOOKS
+         // Simulates a slow PC so tests can check that pages wait for the full lists.
+@@ -272,7 +316,7 @@ public sealed class FilterListManager : IDisposable
+             Thread.Sleep(delay);
+         }
+ #endif
+-        var builder = new FilterEngineBuilder();
++        var sources = new List<(FilterListSubscription Subscription, EngineCache.ListSource Source)>();
+         foreach (var subscription in _settings.FilterLists.ToList())
+         {
+             if (!subscription.Enabled)
+@@ -280,41 +324,62 @@ public sealed class FilterListManager : IDisposable
+                 continue;
+             }
+ 
+-            try
++            if (subscription.IsBuiltIn)
+             {
+-                FilterEngineBuilder.ListStats stats;
+-                if (subscription.IsBuiltIn)
++                if (BuiltInText(subscription.Id) is { } text)
+                 {
+-                    if (BuiltInText(subscription.Id) is not { } text)
+-                    {
+-                        continue;
+-                    }
+-
+-                    stats = builder.AddList(subscription.Name, subscription.Category, text);
++                    sources.Add((subscription, new EngineCache.ListSource(subscription.Name, subscription.Category, text, null)));
+                 }
+-                else
+-                {
+-                    var path = CacheFile(subscription);
+-                    if (!File.Exists(path))
+-                    {
+-                        continue;
+-                    }
++            }
++            else if (CacheFile(subscription) is var path && File.Exists(path))
++            {
++                sources.Add((subscription, new EngineCache.ListSource(subscription.Name, subscription.Category, null, path)));
++            }
++        }
+ 
+-                    // Streamed: a 15 MB list is never loaded as one 30 MB string.
+-                    stats = builder.AddLines(subscription.Name, subscription.Category, File.ReadLines(path));
+-                }
++        // A normal start: the compiled engine of exactly these lists (see EngineCache) instead of parsing them again.
++        var key = EngineCache.ComputeKey(sources.Select(s => s.Source).ToList());
++        if (key is not null && EngineCache.TryLoad(CompiledCacheFile, key, out var cachedStats) is { } cached && cachedStats.Count == sources.Count)
++        {
++            for (var i = 0; i < sources.Count; i++)
++            {
++                sources[i].Subscription.RuleCount = cachedStats[i].NetworkRules + cachedStats[i].CosmeticRules;
++            }
+ 
++            Log.Info("Filter engine loaded from the compiled cache.");
++            return (cached, null);
++        }
++
++        var builder = new FilterEngineBuilder();
++        builder.RecordResidualLines();
++        foreach (var (subscription, source) in sources)
++        {
++            try
++            {
++                // Streamed: a 15 MB list is never loaded as one 30 MB string.
++                var stats = source.BuiltInText is { } text
++                    ? builder.AddList(subscription.Name, subscription.Category, text)
++                    : builder.AddLines(subscription.Name, subscription.Category, File.ReadLines(source.FilePath!));
+                 subscription.RuleCount = stats.NetworkRules + stats.CosmeticRules;
+             }
+             catch (Exception ex)
+             {
+                 Log.Warn($"Cached filter list '{subscription.Id}' could not be read.", ex);
++                key = null; // an incomplete engine is never cached
+             }
+         }
+ 
+-        return builder.Build();
++        var engine = builder.Build();
++        var cacheKey = key;
++        var cachePath = CompiledCacheFile; // the folder of this build, even if the write runs later
++        return key is not null && builder.GetCacheData() is { } data
++            ? (engine, () => EngineCache.Save(cachePath, cacheKey!, engine, data))
++            : (engine, null);
+     }
+ 
++    /// <summary>The compiled engine of the enabled lists (see <see cref="EngineCache"/>).</summary>
++    public static string CompiledCacheFile => Path.Combine(AppPaths.FilterListsDir, "engine.cache");
++
+     private async Task<string> DownloadAsync(string url, CancellationToken cancellationToken)
+     {
+         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+diff --git a/src/Armchro.Core/Privacy/NetworkFilter.cs b/src/Armchro.Core/Privacy/NetworkFilter.cs
+index 4d876d7..671a907 100644
+--- a/src/Armchro.Core/Privacy/NetworkFilter.cs
++++ b/src/Armchro.Core/Privacy/NetworkFilter.cs
+@@ -130,7 +130,7 @@ internal sealed class MatchContext
+ 
+     public string Host => LowerUrl.Substring(HostStart, HostEnd - HostStart);
+ 
+-    public bool IsThirdParty => _thirdParty ??= DomainUtils.IsThirdParty(Host, PageHost);
++    public bool IsThirdParty => _thirdParty ??= DomainUtils.IsThirdParty(LowerUrl.AsSpan(HostStart, HostEnd - HostStart), PageHost);
+ }
+ 
+ /// <summary>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'">
+  <title>Dangerous site blocked</title>
+  <link rel="stylesheet" href="warning.css">
+</head>
+<body>
+  <main aria-labelledby="title">
+    <div class="icon" aria-hidden="true">!</div>
+    <h1 id="title">This site has been reported as dangerous</h1>
+    <p id="reason"></p>
+    <p class="address">Address: <span id="address"></span></p>
+    <p class="muted">Armchro blocked it to protect you. Attackers on this site might try to install malware or steal your passwords, messages or card details.</p>
+    <div class="actions">
+      <button id="back" class="primary" type="button">Go back to safety</button>
+      <button id="details" type="button" aria-expanded="false" aria-controls="more">Details</button>
+    </div>
+    <section id="more" hidden>
+      <p class="muted">Matched list: <span id="list"></span>. Lists can occasionally contain mistakes. If you are sure this site is safe, you can continue. The decision is recorded in the Security center.</p>
+      <button id="proceed" class="danger" type="button">Continue to this site (unsafe)</button>
+    </section>
+  </main>
+  <script src="warning.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+2026-12-18T15:05:53 phone: Redmi 13, Android 16
+2026-12-18T15:06:06 installed Armchro-0.4.0-android.apk
+2026-12-18T15:06:33 v040 first start (new profile): launch 2985 ms, CPU 0:18.00, PSS 265.6 MB, native heap 41.3 MB
+2026-12-18T15:07:39 v040 normal start: launch 2629 ms, CPU 0:08.10, PSS 244 MB, native heap 32.3 MB
+2026-12-18T15:08:05 v040 normal start: launch 2854 ms, CPU 0:08.43, PSS 236.2 MB, native heap 33 MB
+2026-12-18T15:08:10 no launch time reported (attempt 1): Starting: Intent { cmp=com.armchro.browser/.MainActivity }
+2026-12-18T15:08:33 v040 normal start: launch 0 ms, CPU 0:08.53, PSS 231.9 MB, native heap 32.8 MB
+2026-12-18T15:08:59 v040 normal start: launch 2497 ms, CPU 0:08.11, PSS 239.9 MB, native heap 32.6 MB
+2026-12-18T15:09:25 v040 normal start: launch 2610 ms, CPU 0:08.21, PSS 243.2 MB, native heap 32.8 MB
+2026-12-18T15:09:46 installed Armchro-0.4.1-android.apk
+2026-12-18T15:10:12 v041 first start after update: launch 2300 ms, CPU 0:07.27, PSS 230.9 MB, native heap 32.2 MB
+2026-12-18T15:10:58 v041 normal start: launch 2416 ms, CPU 0:04.32, PSS 183.9 MB, native heap 31.6 MB
+2026-12-18T15:11:24 v041 normal start: launch 2282 ms, CPU 0:04.33, PSS 190.3 MB, native heap 31.9 MB
+2026-12-18T15:11:49 v041 normal start: launch 2361 ms, CPU 0:04.54, PSS 195.5 MB, native heap 31.9 MB
+2026-12-18T15:12:15 v041 normal start: launch 2628 ms, CPU 0:04.59, PSS 196 MB, native heap 31.8 MB
+2026-12-18T15:12:42 v041 normal start: launch 2593 ms, CPU 0:04.55, PSS 197 MB, native heap 31.8 MB
+2026-12-18T15:13:08 v041 first start (new profile): launch 2283 ms, CPU 0:13.53, PSS 261.8 MB, native heap 40.2 MB
+2026-12-18T15:13:57 installed Armchro-0.4.0-android.apk
+2026-12-18T15:14:24 v040 first start (new profile): launch 2994 ms, CPU 0:17.14, PSS 251.8 MB, native heap 40.5 MB
+2026-12-18T15:15:30 v040 normal start: launch 2569 ms, CPU 0:08.04, PSS 241 MB, native heap 32.9 MB
+2026-12-18T15:15:56 v040 normal start: launch 2600 ms, CPU 0:08.08, PSS 242.1 MB, native heap 32.7 MB
+2026-12-18T15:16:22 v040 normal start: launch 3231 ms, CPU 0:08.53, PSS 240.9 MB, native heap 32.5 MB
+2026-12-18T15:16:48 v040 normal start: launch 2543 ms, CPU 0:07.98, PSS 241.9 MB, native heap 32.6 MB
+2026-12-18T15:17:14 v040 normal start: launch 2579 ms, CPU 0:08.09, PSS 242.3 MB, native heap 32.7 MB
+2026-12-18T15:17:20 installed Armchro-0.4.1-android.apk
+2026-12-18T15:17:46 v041 first start after update: launch 2740 ms, CPU 0:07.67, PSS 234.7 MB, native heap 32.4 MB
+2026-12-18T15:18:31 v041 normal start: launch 2189 ms, CPU 0:04.09, PSS 193.9 MB, native heap 31.9 MB
+2026-12-18T15:18:57 v041 normal start: launch 2421 ms, CPU 0:04.34, PSS 195.6 MB, native heap 31.8 MB
+2026-12-18T15:19:22 v041 normal start: launch 2315 ms, CPU 0:04.22, PSS 194.4 MB, native heap 31.7 MB
+2026-12-18T15:19:48 v041 normal start: launch 2416 ms, CPU 0:04.38, PSS 193.4 MB, native heap 31.8 MB
+2026-12-18T15:20:13 v041 normal start: launch 2371 ms, CPU 0:04.41, PSS 191.2 MB, native heap 31.7 MB
+2026-12-18T15:20:40 v041 first start (new profile): launch 2283 ms, CPU 0:13.62, PSS 261.8 MB, native heap 41.2 MB
+2026-12-18T15:21:22 done

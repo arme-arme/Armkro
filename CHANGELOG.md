@@ -1,0 +1,304 @@
+# Version history
+
+## 0.4.1 (in progress) - Windows performance: the first start
+
+Not released. Goal: remove 0.4.0's one regression (the window appeared about 10% later on the first start of a new
+data folder and after an update, when the filter lists have to be parsed) without giving up any 0.4.0 improvement,
+security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md](docs/PERFORMANCE_0.4.1.md).
+
+- **Filter lists parsed with a quarter of the memory.** Without a compiled cache, the four default lists are now read
+  in blocks into one reused buffer, and plain host and host+path rules go straight into the compact stores without a
+  string per line or a rule object. 382 → 98 MB allocated, 254 → 62 ms of garbage-collection pauses, about half the
+  time. The engine is byte for byte the same as before (every rule, index and counter, checked on the real lists).
+- **Compiled cache read as a stream:** a normal start allocates 46 MB instead of 81 MB (no 19 MB array for the file,
+  no 20 MB of list text read whole for the cache key). After an update, an outdated cache is recognized from its
+  header without reading the rest. Its integrity check is unchanged: nothing is used unless the SHA-256 of the whole
+  file matches.
+- **Settings, profiles and sessions read without run-time code generation:** build-time JSON metadata instead of
+  System.Text.Json's reflection. Before the window appears, 394 methods are compiled at run time instead of 1,286.
+  The files are read and written exactly as before.
+- **Measured so far:** the engine on this PC and on an older Linux machine (i5-2410M), a real phone (Redmi 13: normal
+  start −46% CPU and −20% memory against the released 0.4.0 APK), 258/258 unit tests, 40/41 end-to-end tests (one
+  screen-reading test disturbed by another window; to be rerun) and the four protection lists in the running app.
+  **Not yet run:** the three-round Windows app benchmark and the 3 GB sandbox run, so the first-start window itself
+  has not been re-measured.
+- **Security (Windows): "Continue to the site" on the dangerous-site warning only works for the address Armchro
+  blocked in that tab.** Before, a web page could open its own copy of the warning page (or a server could redirect a
+  navigation started from the new tab page to the internal action address) and switch the malicious-site protection
+  off for any address after one click. Internal actions are no longer accepted during a redirect. Compiled and unit
+  tested on Linux; **not yet run in the Windows app or the end-to-end tests.**
+- **Security (Android): no device-to-device transfer of browsing data** on Android 12+ (`dataExtractionRules`
+  exclude everything; `allowBackup="false"` alone no longer covers it). **Not yet built or tested on a phone.**
+- Repository: GPLv3 license (`LICENSE`, `THIRD-PARTY-NOTICES.md`), `SECURITY.md`, a safety section in the README, Dependabot and a CI build for pull requests; personal
+  paths removed from benchmark files; `.gitignore` covers more key and secret files.
+- Investigated and not changed, with the measurements in the report: the main window's XAML (later windows take
+  9–24 ms, so its ~520 ms on startup is one-time framework initialization; making hidden parts lazy measured no
+  gain), the GPU process's memory per open tab (held by Chromium for every live web view; no WebView2 API releases
+  it; no leaked views), and the interface thread's CPU while pages load (0.4.0's 8.0% → 10.9% was noise: 16
+  repetitions per build give the same median, 9.2% and 9.0%).
+
+## 0.4.0 (2026-12-04) - Android first
+
+0.4.0 comes out for Android first, as a test release to install yourself (`Armchro-0.4.0-android.apk`, not on
+Google Play). There is no Windows 0.4.0 package yet: 0.3.0 (build `0.3.0+src.b680a575152a`, sources in
+`dist\Armchro-0.3.0-source-b680a575152a.zip`) is still the current Windows release. The theme changes below are
+in the Windows source code, but the Windows app has not been released or re-tested in Windows Sandbox with them.
+
+### Performance (Windows)
+
+In the Windows source code; not yet in a Windows release. The released Android APK was built before this work, so
+it does not contain the faster engine either (`Armchro.Core` is shared; a new Android build would include it). Every item was measured against 0.3.0 under identical
+conditions, in three alternating rounds per version on one 2-core PC (details and all numbers:
+[docs/PERFORMANCE_0.4.0.md](docs/PERFORMANCE_0.4.0.md)).
+
+- **Ad blocker about 8× faster per request** (23.1 → 2.7 µs on 72,000 test requests, every result identical to
+  0.3.0). Malware rules for a site path (most of URLhaus: 68,000 under raw.githubusercontent.com alone) are now found
+  by binary search instead of being compared one by one, and host rules are stored compactly. The engine uses 28.9 MB
+  instead of 53 MB.
+- **Faster start:** the compiled ad-blocking engine is kept on disk (`FilterLists\engine.cache`, about 19 MB) and
+  loaded in about 0.2 s instead of parsing 20 MB of list text at every start. The cache is used only when it exactly
+  matches the lists and this version of Armchro, and it is rebuilt automatically otherwise. It is written after the
+  new engine is in use, so pages never wait for it. Window visible 1,429 → 1,266 ms (warm start) and 1,639 →
+  1,371 ms (5 restored tabs); first page 2,502 → 2,335 ms.
+- **Less memory:** after startup, free memory is returned to Windows. Armchro.exe uses about 65–78 MB instead of
+  about 100–112 MB; the whole process tree uses 2–7% less with 1, 5 and 10 tabs.
+- **Less CPU:** Armchro.exe needs 69% less CPU while switching tabs, 26% less during a download, 10% less while pages
+  load and 69% less when idle. The .NET runtime no longer compiles hot code twice in the background (`TieredPGO`
+  off).
+- **Known regression:** on the first start of a new data folder, and on the first start after an Armchro update,
+  the lists still have to be parsed while the window is built, and the window appears about 10% later than in 0.3.0
+  (1,534 → 1,689 ms). The first page is not later. Two fixes were measured and rejected; see the performance report.
+- Checked: all 239 unit tests and 41 end-to-end tests pass; the four protection lists block every sampled address in
+  the running app, on a first start and with the compiled cache; profile isolation, SmartScreen and hardware
+  acceleration for web pages are unchanged.
+- New diagnostics: the log records garbage collections, allocations and JIT work at the startup milestones, and the
+  benchmark harness `tests/Armchro.Perf` (`tools\perf-bench.ps1`, `tools\perf-merge.ps1`, `tools\perf-compare.ps1`)
+  measures startup, 1, 5 and 10 tabs, two profiles, sleeping and unloaded tabs, low memory, tab churn, 30 minutes
+  idle, a one-hour browsing session and the four protection lists in the running app.
+
+### Fixed
+
+- An address entered while a new tab's page was still being created (right after startup or Ctrl+T) was lost and
+  the new tab page opened instead. Found by the benchmarks; covered by a new end-to-end test.
+
+### Android (new)
+
+- **Armchro for Android** (`src/Armchro.Android`, .NET 10 for Android, Android 7.0 or newer). It shares
+  `Armchro.Core` with the Windows app. Pages are shown by Android System WebView.
+- Tabs, address bar with search and suggestions from history and bookmarks, start page, find in page,
+  desktop site, share, full-screen video, file uploads, downloads through Android's download manager, open
+  tabs restored after a restart, and Armchro can be the default browser.
+- The same ad, tracker and dangerous-site blocking as on Windows (EasyList, EasyPrivacy, URLhaus, Phishing URL
+  Blocklist, built-in lists), a per-site switch, hiding of empty ad boxes, and optional blocking of third-party
+  cookies.
+- All 12 themes, including the neon themes and the new tab look (see-through or invisible tabs, neon glow).
+- Safety: certificate errors are never bypassed; links to other apps need a tap and a confirmation; app
+  installer downloads show a warning; sites get no camera, microphone or location access; history is not
+  included in Android cloud backups.
+- What's missing compared to Windows, and how the blocker differs: [docs/ANDROID.md](docs/ANDROID.md).
+- `Armchro.Core` now also targets plain `net10.0`, so the Android app can use it. The Windows app still uses the
+  `net10.0-windows` build.
+- `tools/build-android.ps1` builds, signs and checks the APK (one file for 64-bit ARM, 32-bit ARM and x86_64).
+
+### Themes
+
+- **See-through and invisible tabs.** Every theme has a tab background opacity, from solid (100 %) through
+  see-through to invisible (0 %): set it in Settings → Appearance → Tab look, or in the theme editor (slider, or
+  the Solid / See-through / Invisible buttons). Below solid, the active tab is underlined in the accent colour
+  (a bar on the left for vertical tabs), so it stays recognisable without a background.
+- **Neon glow.** Optional accent-coloured glow and title on the active tab.
+- **Frame gradient.** Custom themes can paint the window frame as a gradient between two colours.
+- **Four neon themes:** Neon Night (cyan), Synthwave (hot pink, invisible tabs), Toxic Lime and Neon Sunset
+  (orange). Their text, secondary text, accent title and accent buttons meet WCAG AA contrast (4.5:1), checked
+  by a unit test.
+- **Neon accents** in the theme editor: eight one-click accent colours (the text colour on the accent is
+  picked automatically for contrast).
+- Themes exported by 0.3.0 and earlier still import (solid tabs, no glow, plain frame). Themes that use the new
+  options can be imported by 0.3.0 too, which ignores the options it does not know.
+
+## 0.3.0 (2026-12-03) - security and reliability
+
+No new features. Every item below was found by the new end-to-end test suite (`tests/Armchro.E2E`) or by
+code review, reproduced, fixed and covered by a regression test. Details, severities and root causes:
+[docs/SECURITY_TESTING_0.3.0.md](docs/SECURITY_TESTING_0.3.0.md); exact code changes:
+[docs/changes-0.2.0-to-0.3.0.diff](docs/changes-0.2.0-to-0.3.0.diff).
+
+### Security and privacy
+- Ad, tracker and dangerous-site blocking now also covers requests from cross-site iframes, shared workers and
+  service workers (they bypassed the blocker completely).
+- Restored tabs no longer load before the full filter lists (including the malware and phishing lists) are
+  active; on a slow PC they loaded after 3 s with only the small built-in lists.
+- On the very first start the filter lists are downloaded immediately (not after 20 s), and Armchro says that
+  until then only SmartScreen and its small built-in lists protect you.
+- Passwords in addresses (`https://user:password@host/`) are no longer stored in history, session files,
+  bookmarks, downloads, security events or shown in the address bar.
+- Search suggestions (opt-in) use a separate, cookie-less connection per profile; a suggestion server could
+  previously link profiles through a shared cookie jar.
+- Download protection: about 35 more risky types (`.website`, `.msu`, `.rdp`, `.jnlp`, `.ocx`,
+  `.searchconnector-ms`, Access and PowerShell variants, ...), look-alike names (full-width letters, dot
+  look-alikes, invisible characters), the server's MIME type, real program content behind a harmless name,
+  and programs inside ZIP archives. Invisible and blank-looking characters (bidirectional controls, zero-width
+  characters, Hangul fillers, braille blank) are shown as `_`, padding spaces are collapsed.
+- A broken or hostile filter list can no longer block or unblock the whole web (`|http`, `$script`,
+  `@@*$script` ...), and a failed, truncated, binary, HTML or oversized download never replaces the last good
+  copy of a list.
+
+### Reliability and data
+- Unrecognised programs held by Microsoft Defender SmartScreen no longer stay "in progress" forever: the
+  engine's download panel (where SmartScreen's Keep/Delete choice is made) opens for every file that can run
+  code, and "Review" reopens it. Armchro never accepts SmartScreen's warning for the user.
+- Downloads blocked by Microsoft Defender are shown as blocked (with the reason), not as failed.
+- Typed text is never discarded silently: closing a tab, closing a window, exiting, or unloading a tab from the
+  menu asks first when a page holds text you typed; automatic and memory-pressure unloading skip such tabs.
+  Tabs using the camera or microphone, and tabs that played sound in the last 10 minutes, are not unloaded.
+- Deleting a profile works (the database stayed open, the deletion failed, and the profile's data stayed on
+  disk while it disappeared from the list). A profile whose files are still in use is kept and marked until
+  the deletion completes at the next start. Cookies, cache and storage of a deleted profile that the engine
+  left behind (measured: sometimes the whole folder) are removed by Armchro at the next start.
+- A portable copy (`ARMCHRO_DATA_DIR`) runs independently instead of handing its addresses to another
+  Armchro that uses different profiles.
+- Sessions are saved even when a window reports no or infinite position values.
+
+### Release-readiness fixes (found by the final reliability phase)
+Details: [docs/RELEASE_READINESS_0.3.0.md](docs/RELEASE_READINESS_0.3.0.md); exact changes of this phase:
+[docs/changes-0.3.0-readiness.diff](docs/changes-0.3.0-readiness.diff).
+- After the browser engine's main process failed, recovery stopped half-way (a regression from the 0.3.0
+  service-worker blocking change): some tabs kept a dead page, and an error box appeared every 30 seconds, which
+  also blocked closing Armchro. Now every window keeps all its tabs, the visible page reloads, blocking works on the
+  restarted engine, and the same error is never shown more than once.
+- An engine that fails three times within a minute no longer restarts pages endlessly; Reload restarts it.
+- A page that is not responding (or busy for more than two seconds) is no longer closed or unloaded without a
+  question, because Armchro cannot check it for typed text.
+- The crash panel says what happened (out of memory, process ended, engine could not start) and that typed text
+  in that page could not be kept.
+- SmartScreen "Review" works again when the download's tab is in the background, when that tab was closed, and
+  after the engine claimed its panel was open without drawing it.
+- Profile deletion is recorded before anything is removed, so an interrupted deletion finishes at the next start
+  instead of leaving a half-deleted profile that can still be opened. The startup cleanup ignores invalid entries,
+  never touches a profile that still exists, and removes links inside a deleted profile without following them.
+- Accessibility: every toolbar button, download control and warning has a name for screen readers; toolbar
+  buttons can be reached with Tab (a mouse click still leaves the focus in the page); a visible accent-coloured
+  focus ring replaces the system's dotted line, which was invisible on dark themes; warnings are announced.
+- A note says when a WebView2 Runtime update has been installed and needs a restart to take effect.
+- Release builds carry a build identifier (`0.3.0+src.<source hash>`) and a release manifest
+  (`RELEASE-MANIFEST.json`) that records, among other things, that the build is not digitally signed.
+- Found by the clean-Windows test (Windows Sandbox): the first-run notice ("Downloading the … lists for the first
+  time") stayed on screen after the lists were active. It now closes as soon as they are; a short confirmation
+  replaces it and closes by itself. If lists could not be downloaded, a warning names them instead (or says that
+  none could be downloaded), and it closes once a later attempt succeeds.
+
+### Installation
+- `install.ps1` verifies the files it installs against `SHA256SUMS.txt`, checks the digital signature (refuses broken
+  signatures and replacing a signed installation with an unsigned one), refuses silent downgrades, installs
+  through a verified copy and undoes itself on failure, and keeps the previous version for `-Rollback`.
+- `install.ps1` ends by saying whether the WebView2 Runtime is present, checking its program files and not only its
+  registry entry. Found by the clean-Windows test: Windows Sandbox (and a damaged installation) lists a runtime
+  whose files are missing, so the old check said nothing and Armchro then could not start.
+- `uninstall.ps1` removes everything synchronously, verifies it, lists what could not be removed and returns
+  exit code 1 instead of reporting success; it never kills a running Armchro and only removes the "start with
+  Windows" entry that belongs to this installation.
+- Release builds are checked automatically to contain no test automation code (`tools/verify-release.ps1`).
+
+## 0.2.0 (2026-12-03) - performance
+
+Every change below was measured before and after on the development PC (Intel Core i7-7500U, 2 cores /
+4 threads, Windows 10); see [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the numbers and method.
+
+### Startup
+- The interface (tabs, toolbar, panels) is drawn in software by default. Creating WPF's Direct3D device took
+  ~0.8 s and ~55 MB on the test PC; web pages remain GPU-accelerated. Settings → Performance can switch the
+  interface back to the GPU.
+- Themes are applied as one swapped resource dictionary, and not at all when unchanged (before: ~45
+  separate resource writes, each invalidating the whole visual tree).
+- The full filter lists are parsed immediately on a low-priority thread (instead of after the window was
+  idle), and the first page loads wait for them (at most 3 s; measured 0.1-0.4 s), so tabs opened at
+  startup are fully filtered again.
+- Filter-list parsing avoids regular expressions for common rule shapes and streams list files line by line.
+- The database's full integrity scan runs only after an unclean shutdown or before the daily backup;
+  unreadable databases are still detected and restored on every start.
+- Window shown: +2.1-2.5 s → +1.4-1.5 s after launch (warm start, one tab).
+
+### Memory
+- One shared browser engine for all profiles, with a separate engine profile (cookies, storage, cache,
+  sign-ins) per Armchro profile. Opening a second profile now costs ~66 MB and 1 process instead of
+  ~233 MB and 6 processes. Isolation was verified: each profile's cookie store contains only its own cookies.
+- Interface process: ~205 MB → ~100-110 MB (software rendering, streamed list parsing, smaller engine).
+- Compact storage for host-plus-path rules (most of the malware list) and no duplicated rule text:
+  filter engine ~100 MB → ~54 MB for ~298,000 rules.
+- When Windows memory use reaches 85%, the least recently used background tab is unloaded (one per
+  30 s check). Measured: sleeping tabs keep their memory; unloading 4 tabs freed ~500 MB.
+
+### CPU
+- A minimized window now hides its page from the engine. WebView2 kept rendering at full speed when the
+  host window was minimized (animated test page: ~55% CPU visible and minimized); now 0% while minimized.
+  Audio keeps playing.
+- The session file is written only when tabs or windows actually changed.
+
+### Tools
+- `tools/process-report.ps1` (memory and CPU per engine process role), `tools/startup-time.ps1`, startup
+  phase timing in the log, interface-process memory in the Performance manager.
+- `tools/benchmark.ps1` overstated startup times: every 100 ms poll enumerated all Windows processes
+  through WMI (~1 s each on the test PC). It now polls the launched process directly. Comma-separated
+  `-Browsers` and `-Urls` now work with `powershell -File`.
+- Chrome comparison (5 tabs, fresh profiles): Armchro 984 MB private memory (0.1.0: 1030 MB), Chrome 868 MB.
+
+### Fixed
+- File-name protection against right-to-left-override tricks in downloads had been corrupted by a text
+  encoding conversion in 0.1.0 and did nothing; it now uses code points and has a unit test.
+- Garbled separators ("Â·") and ellipses in download status texts and bookmark menus.
+
+### Changed
+- The engine's data folder moved from `Profiles\<id>\WebView2` to the shared `Engine` folder. 0.1.0 was
+  never published, so there is nothing to migrate.
+
+## 0.1.0 (2026-12-03) - first usable release (not published)
+
+### Browser core
+- Multiple tabs with favicons, loading indicator, audio indicator and mute, pinning, drag to reorder,
+  middle-click to close, tab context menu (duplicate, sleep, unload, close others / to the right).
+- Tabs on top or vertical tabs on the left or right.
+- Address bar: URL or search detection, Google as default search engine, choice of Bing, DuckDuckGo,
+  Brave Search, Ecosia, Startpage, Yahoo or custom engines; suggestions from local history and bookmarks;
+  optional (off by default) engine suggestions; `armchro://` pages.
+- Back / forward with history menus (right-click), reload, hard reload, stop, home (Google by default).
+- Find on page, zoom, print, save page, full screen (F11 and HTML5 video), developer tools.
+- Custom context menu entries: open link in new tab or private window, search selection, open image,
+  bookmark page, view source.
+- Pop-up blocker with per-site allow.
+- Session restore and crash recovery; recently closed tabs; private windows.
+- Single instance: launching Armchro again opens a window or the given URLs in the running instance.
+
+### Profiles
+- Independent profiles with separate engine data folders (cookies, storage, sign-ins), databases and
+  settings. Create, edit (name, colour, icon), delete, switch, optional startup picker.
+
+### Bookmarks, history, downloads
+- Bookmarks bar, star button with quick edit, bookmark manager (folders, move, search, HTML import/export).
+- History with search, deletion and "clear browsing data" by time range and data type.
+- Download manager with progress, speed, pause/resume/cancel, open, show in folder.
+- Warnings for files that can run code or disguise their type; Microsoft Defender scan of finished
+  downloads; Mark of the Web.
+
+### Customization
+- 8 theme presets, custom theme editor with live preview, import/export, interface font and size,
+  corner style, density, sidebar (bookmarks, history, downloads), toolbar buttons, web page colour scheme,
+  customizable new tab page (search, clock, shortcuts, most visited, background image).
+
+### Privacy and security
+- Content blocker with Adblock Plus / EasyList syntax, hosts files and domain lists; built-in essentials
+  lists; EasyList, EasyPrivacy, URLhaus and phishing lists enabled by default; custom rules; per-site pause;
+  element hiding; automatic list updates.
+- Dangerous-site interstitial with recorded bypass; WebView2 tracking prevention levels; Global Privacy
+  Control; cookie manager; privacy dashboard with statistics.
+- Security center with protection status, current-site certificate details, security event history and
+  site permission management.
+
+### Performance
+- Sleeping tabs, automatic unloading, background memory priority, performance manager with measured memory
+  and CPU per process and tab, hardware acceleration switch, start with Windows.
+- Optional network monitor based on the DevTools protocol.
+
+### Data and reliability
+- SQLite per profile with WAL journaling, daily online backups (5 kept) and automatic restore of a damaged
+  database; atomic JSON settings writes with recovery from damaged files; settings backup and restore (.zip);
+  daily rotating log files.

@@ -1,0 +1,311 @@
+{
+  "minutes": 30,
+  "averageCpuPercent": 0.518,
+  "averageUiCpuPercent": 0.009,
+  "samples": [
+    {
+      "minute": 1,
+      "processes": 12,
+      "privateMB": 621.6,
+      "workingSetMB": 732.9,
+      "uiPrivateMB": 68.4,
+      "cpuPercent": 0.675,
+      "uiCpuPercent": 0.006,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 2,
+      "processes": 12,
+      "privateMB": 616.5,
+      "workingSetMB": 733,
+      "uiPrivateMB": 67.8,
+      "cpuPercent": 1.066,
+      "uiCpuPercent": 0.006,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 3,
+      "processes": 12,
+      "privateMB": 617,
+      "workingSetMB": 734.4,
+      "uiPrivateMB": 68.9,
+      "cpuPercent": 0.351,
+      "uiCpuPercent": 0.006,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 4,
+      "processes": 12,
+      "privateMB": 615.3,
+      "workingSetMB": 734.3,
+      "uiPrivateMB": 66.9,
+      "cpuPercent": 0.734,
+      "uiCpuPercent": 0.006,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 5,
+      "processes": 12,
+      "privateMB": 617.7,
+      "workingSetMB": 738.1,
+      "uiPrivateMB": 67.3,
+      "cpuPercent": 0.683,
+      "uiCpuPercent": 0,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 6,
+      "processes": 12,
+      "privateMB": 618,
+      "workingSetMB": 738.9,
+      "uiPrivateMB": 67.3,
+      "cpuPercent": 0.481,
+      "uiCpuPercent": 0.02,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 7,
+      "processes": 12,
+      "privateMB": 619.1,
+      "workingSetMB": 740.1,
+      "uiPrivateMB": 68.7,
+      "cpuPercent": 0.501,
+      "uiCpuPercent": 0.026,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 8,
+      "processes": 12,
+      "privateMB": 620.1,
+      "workingSetMB": 740.5,
+      "uiPrivateMB": 69.4,
+      "cpuPercent": 0.572,
+      "uiCpuPercent": 0.007,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 9,
+      "processes": 12,
+      "privateMB": 618.2,
+      "workingSetMB": 740.2,
+      "uiPrivateMB": 67.1,
+      "cpuPercent": 0.618,
+      "uiCpuPercent": 0.013,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 10,
+      "processes": 12,
+      "privateMB": 619.7,
+      "workingSetMB": 742.8,
+      "uiPrivateMB": 67.6,
+      "cpuPercent": 0.442,
+      "uiCpuPercent": 0,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 11,
+      "processes": 12,
+      "privateMB": 620.2,
+      "workingSetMB": 731.5,
+      "uiPrivateMB": 67.5,
+      "cpuPercent": 0.429,
+      "uiCpuPercent": 0.013,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 12,
+      "processes": 12,
+      "privateMB": 621.1,
+      "workingSetMB": 732.2,
+      "uiPrivateMB": 67.6,
+      "cpuPercent": 0.566,
+      "uiCpuPercent": 0,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 13,
+      "processes": 12,
+      "privateMB": 621.3,
+      "workingSetMB": 732.7,
+      "uiPrivateMB": 67.6,
+      "cpuPercent": 0.468,
+      "uiCpuPercent": 0.007,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 14,
+      "processes": 12,
+      "privateMB": 621.9,
+      "workingSetMB": 733.4,
+      "uiPrivateMB": 67.6,
+      "cpuPercent": 0.338,
+      "uiCpuPercent": 0.013,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 15,
+      "processes": 12,
+      "privateMB": 623.1,
+      "workingSetMB": 729.5,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.552,
+      "uiCpuPercent": 0.006,
+      "tabs": "L,L,L,L,L"
+    },
+    {
+      "minute": 16,
+      "processes": 12,
+      "privateMB": 623.6,
+      "workingSetMB": 601.9,
+      "uiPrivateMB": 67.9,
+      "cpuPercent": 0.455,
+      "uiCpuPercent": 0.007,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 17,
+      "processes": 12,
+      "privateMB": 623.8,
+      "workingSetMB": 602.7,
+      "uiPrivateMB": 67.9,
+      "cpuPercent": 0.373,
+      "uiCpuPercent": 0.013,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 18,
+      "processes": 12,
+      "privateMB": 623.8,
+      "workingSetMB": 602.9,
+      "uiPrivateMB": 67.9,
+      "cpuPercent": 0.462,
+      "uiCpuPercent": 0.007,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 19,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 603.2,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.494,
+      "uiCpuPercent": 0,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 20,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 603.4,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.416,
+      "uiCpuPercent": 0.007,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 21,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 603.5,
+      "uiPrivateMB": 68.3,
+      "cpuPercent": 0.423,
+      "uiCpuPercent": 0.02,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 22,
+      "processes": 12,
+      "privateMB": 624,
+      "workingSetMB": 603.6,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.598,
+      "uiCpuPercent": 0.02,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 23,
+      "processes": 12,
+      "privateMB": 624,
+      "workingSetMB": 603.6,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.494,
+      "uiCpuPercent": 0.007,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 24,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 603.7,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.449,
+      "uiCpuPercent": 0,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 25,
+      "processes": 12,
+      "privateMB": 624.2,
+      "workingSetMB": 604,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.384,
+      "uiCpuPercent": 0.02,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 26,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 601.1,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.455,
+      "uiCpuPercent": 0.007,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 27,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 601.6,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.513,
+      "uiCpuPercent": 0.006,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 28,
+      "processes": 12,
+      "privateMB": 624.4,
+      "workingSetMB": 604.1,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.618,
+      "uiCpuPercent": 0.013,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 29,
+      "processes": 12,
+      "privateMB": 624.1,
+      "workingSetMB": 604.2,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.371,
+      "uiCpuPercent": 0,
+      "tabs": "S,S,S,S,L"
+    },
+    {
+      "minute": 30,
+      "processes": 12,
+      "privateMB": 624.3,
+      "workingSetMB": 606.5,
+      "uiPrivateMB": 68.2,
+      "cpuPercent": 0.559,
+      "uiCpuPercent": 0.013,
+      "tabs": "S,S,S,S,L"
+    }
+  ],
+  "durationSeconds": 1834,
+  "label": "v040",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-04T15:58:01"
+}

@@ -1,0 +1,85 @@
+{
+  "coreDll": "%LOCALAPPDATA%\\Armchro-dev\\perf\\core040\\Armchro.Core.dll",
+  "networkRules": 299848,
+  "cosmeticRules": 24178,
+  "repeats": 7,
+  "uncachedBuild": {
+    "ms": 713,
+    "msAll": [
+      1274,
+      1518,
+      713,
+      649,
+      659,
+      649,
+      987
+    ],
+    "allocatedMB": 381.7,
+    "gen0": 55,
+    "gen1": 15,
+    "gen2": 1,
+    "gcPauseMs": 197.9
+  },
+  "cacheWrite": {
+    "ms": 123,
+    "msAll": [
+      256,
+      307,
+      123,
+      121,
+      121,
+      122,
+      208
+    ],
+    "allocatedMB": 0,
+    "gen0": 0,
+    "gen1": 0,
+    "gen2": 0,
+    "gcPauseMs": 0
+  },
+  "cachedLoad": {
+    "ms": 337,
+    "msAll": [
+      760,
+      677,
+      291,
+      278,
+      279,
+      337,
+      445
+    ],
+    "allocatedMB": 81.4,
+    "gen0": 4,
+    "gen1": 2,
+    "gen2": 0,
+    "gcPauseMs": 53
+  },
+  "uncachedEngineRetainedMB": 31.8,
+  "cachedEngineRetainedMB": 28.9,
+  "cacheFileKB": 0,
+  "uncachedAllocationsByType": {
+    "sampledSmallMB": 301.5,
+    "sampledLargeObjectHeapMB": 82.1,
+    "sampledPinnedMB": 0,
+    "topTypesMB": {
+      "System.String": 256.5,
+      "System.Byte[]": 33.4,
+      "Rule[]": 25.8,
+      "System.String[]": 16.5,
+      "Armchro.Core.Privacy.NetworkFilter": 14.3,
+      "Entry[System.String,Armchro.Core.Privacy.FilterEngine\u002BHostEntry][]": 9.3,
+      "System.Char[]": 9.1,
+      "System.Int32[]": 6.6,
+      "System.Collections.Generic.KeyValuePair\u00602[System.String,Armchro.Core.Privacy.FilterEngine\u002BHostEntry][]": 2.5,
+      "System.ValueTuple\u00602[System.Int32,System.String][]": 2.2,
+      "Armchro.Core.Privacy.NetworkFilter[]": 1.5,
+      "Armchro.Core.Privacy.CosmeticRule": 1.2,
+      "Entry[System.String,System.Collections.Generic.List\u00601[Armchro.Core.Privacy.NetworkFilter]][]": 0.7,
+      "System.Object[]": 0.6,
+      "System.Collections.Generic.List\u00601[System.String]": 0.5
+    }
+  },
+  "label": "v040",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-05T18:35:35"
+}

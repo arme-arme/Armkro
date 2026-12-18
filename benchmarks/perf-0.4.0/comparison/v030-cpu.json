@@ -1,0 +1,219 @@
+﻿{
+    "idleOneTab":  {
+                       "Name":  "idle, 1 tab",
+                       "Processes":  8,
+                       "PrivateMB":  357.9,
+                       "WorkingSetMB":  593.2,
+                       "PrivateWorkingSetMB":  216.9,
+                       "UiPrivateMB":  105,
+                       "UiWorkingSetMB":  187.8,
+                       "UiHandles":  625,
+                       "UiThreads":  15,
+                       "UiGdi":  23,
+                       "UiUser":  34,
+                       "CpuPercent":  0.774,
+                       "UiCpuPercent":  0.156,
+                       "UiMainThreadPercentOfOneCpu":  0,
+                       "UiOtherThreadsPercentOfOneCpu":  0.08,
+                       "CpuSeconds":  60,
+                       "ByRole":  {
+                                      "ui":  {
+                                                 "Count":  1,
+                                                 "PrivateMB":  105,
+                                                 "WorkingSetMB":  187.8,
+                                                 "CpuPercent":  0.156
+                                             },
+                                      "browser":  {
+                                                      "Count":  1,
+                                                      "PrivateMB":  47.1,
+                                                      "WorkingSetMB":  127.4,
+                                                      "CpuPercent":  0.462
+                                                  },
+                                      "crashpad":  {
+                                                       "Count":  1,
+                                                       "PrivateMB":  2.8,
+                                                       "WorkingSetMB":  10.4,
+                                                       "CpuPercent":  0
+                                                   },
+                                      "gpu":  {
+                                                  "Count":  1,
+                                                  "PrivateMB":  111.7,
+                                                  "WorkingSetMB":  83.8,
+                                                  "CpuPercent":  0.039
+                                              },
+                                      "utility":  {
+                                                      "Count":  2,
+                                                      "PrivateMB":  23.5,
+                                                      "WorkingSetMB":  58.2,
+                                                      "CpuPercent":  0.046
+                                                  },
+                                      "renderer":  {
+                                                       "Count":  2,
+                                                       "PrivateMB":  70.2,
+                                                       "WorkingSetMB":  124.6,
+                                                       "CpuPercent":  0.085
+                                                   }
+                                  }
+                   },
+    "browsing":  {
+                     "uiMainThreadPercentOfOneCpu":  7.98,
+                     "uiOtherThreadsPercentOfOneCpu":  44.14,
+                     "uiHandlers":  null,
+                     "navigations":  10,
+                     "seconds":  2.5,
+                     "navigationMedianMs":  205.5,
+                     "navigationP95Ms":  626.5,
+                     "cpuPercent":  41.574,
+                     "uiCpuPercent":  12.568,
+                     "cpuByRole":  {
+                                       "ui":  12.568,
+                                       "browser":  8.889,
+                                       "crashpad":  0,
+                                       "gpu":  0.613,
+                                       "utility":  2.608,
+                                       "renderer":  15.648
+                                   }
+                 },
+    "download200MB":  {
+                          "uiMainThreadPercentOfOneCpu":  1.04,
+                          "uiOtherThreadsPercentOfOneCpu":  16.52,
+                          "uiHandlers":  null,
+                          "seconds":  13.6,
+                          "cpuPercent":  6.861,
+                          "uiCpuPercent":  4.391,
+                          "cpuByRole":  {
+                                            "ui":  4.391,
+                                            "browser":  1.639,
+                                            "crashpad":  0,
+                                            "gpu":  0.057,
+                                            "utility":  0.512,
+                                            "renderer":  0
+                                        }
+                      },
+    "tabSwitching":  {
+                         "uiMainThreadPercentOfOneCpu":  3.27,
+                         "uiOtherThreadsPercentOfOneCpu":  22.71,
+                         "switches":  40,
+                         "medianMs":  25,
+                         "p95Ms":  34.1,
+                         "cpuPercent":  12.44,
+                         "uiCpuPercent":  6.472
+                     },
+    "animationVisible":  {
+                             "Name":  "animation, visible",
+                             "Processes":  7,
+                             "PrivateMB":  337.2,
+                             "WorkingSetMB":  551.7,
+                             "PrivateWorkingSetMB":  221.8,
+                             "UiPrivateMB":  109.6,
+                             "UiWorkingSetMB":  193.3,
+                             "UiHandles":  619,
+                             "UiThreads":  18,
+                             "UiGdi":  23,
+                             "UiUser":  32,
+                             "CpuPercent":  6.551,
+                             "UiCpuPercent":  0.078,
+                             "UiMainThreadPercentOfOneCpu":  0.16,
+                             "UiOtherThreadsPercentOfOneCpu":  0.16,
+                             "CpuSeconds":  20,
+                             "ByRole":  {
+                                            "ui":  {
+                                                       "Count":  1,
+                                                       "PrivateMB":  109.6,
+                                                       "WorkingSetMB":  193.3,
+                                                       "CpuPercent":  0.078
+                                                   },
+                                            "browser":  {
+                                                            "Count":  1,
+                                                            "PrivateMB":  45.4,
+                                                            "WorkingSetMB":  122.6,
+                                                            "CpuPercent":  0.058
+                                                        },
+                                            "crashpad":  {
+                                                             "Count":  1,
+                                                             "PrivateMB":  2.2,
+                                                             "WorkingSetMB":  8.1,
+                                                             "CpuPercent":  0
+                                                         },
+                                            "gpu":  {
+                                                        "Count":  1,
+                                                        "PrivateMB":  94.2,
+                                                        "WorkingSetMB":  83.7,
+                                                        "CpuPercent":  2.936
+                                                    },
+                                            "utility":  {
+                                                            "Count":  2,
+                                                            "PrivateMB":  22.8,
+                                                            "WorkingSetMB":  55.4,
+                                                            "CpuPercent":  0.019
+                                                        },
+                                            "renderer":  {
+                                                             "Count":  1,
+                                                             "PrivateMB":  62.5,
+                                                             "WorkingSetMB":  89.4,
+                                                             "CpuPercent":  3.285
+                                                         }
+                                        }
+                         },
+    "animationMinimized":  {
+                               "Name":  "animation, minimized",
+                               "Processes":  7,
+                               "PrivateMB":  301.5,
+                               "WorkingSetMB":  498.3,
+                               "PrivateWorkingSetMB":  195.3,
+                               "UiPrivateMB":  105.6,
+                               "UiWorkingSetMB":  189.2,
+                               "UiHandles":  610,
+                               "UiThreads":  16,
+                               "UiGdi":  21,
+                               "UiUser":  32,
+                               "CpuPercent":  0.156,
+                               "UiCpuPercent":  0.039,
+                               "UiMainThreadPercentOfOneCpu":  0.08,
+                               "UiOtherThreadsPercentOfOneCpu":  0,
+                               "CpuSeconds":  20,
+                               "ByRole":  {
+                                              "ui":  {
+                                                         "Count":  1,
+                                                         "PrivateMB":  105.6,
+                                                         "WorkingSetMB":  189.2,
+                                                         "CpuPercent":  0.039
+                                                     },
+                                              "browser":  {
+                                                              "Count":  1,
+                                                              "PrivateMB":  45.4,
+                                                              "WorkingSetMB":  123,
+                                                              "CpuPercent":  0.019
+                                                          },
+                                              "crashpad":  {
+                                                               "Count":  1,
+                                                               "PrivateMB":  3,
+                                                               "WorkingSetMB":  15,
+                                                               "CpuPercent":  0
+                                                           },
+                                              "gpu":  {
+                                                          "Count":  1,
+                                                          "PrivateMB":  93.4,
+                                                          "WorkingSetMB":  100.6,
+                                                          "CpuPercent":  0
+                                                      },
+                                              "utility":  {
+                                                              "Count":  2,
+                                                              "PrivateMB":  22.7,
+                                                              "WorkingSetMB":  55.5,
+                                                              "CpuPercent":  0
+                                                          },
+                                              "renderer":  {
+                                                               "Count":  1,
+                                                               "PrivateMB":  30.9,
+                                                               "WorkingSetMB":  15.3,
+                                                               "CpuPercent":  0.078
+                                                           }
+                                          }
+                           },
+    "durationSeconds":  200,
+    "label":  "v030",
+    "machine":  "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+    "finished":  "2026-12-04T18:55:25",
+    "rounds":  3
+}

@@ -1,0 +1,2777 @@
+diff --git a/src/Armchro.App/App.xaml.cs b/src/Armchro.App/App.xaml.cs
+index a3ebe0d..819d0c5 100644
+--- a/src/Armchro.App/App.xaml.cs
++++ b/src/Armchro.App/App.xaml.cs
+@@ -27,6 +27,7 @@ public partial class App : Application
+         Log.Initialize(AppPaths.LogsDir);
+         Infrastructure.StartupTimer.Mark(".NET runtime and WPF ready (OnStartup)");
+         DispatcherUnhandledException += OnDispatcherUnhandledException;
++        Infrastructure.A11y.Register();
+         SessionEnding += (_, _) =>
+         {
+             // Windows is signing out or shutting down: save the session and close without questions.
+@@ -137,6 +138,14 @@ public partial class App : Application
+         base.OnExit(e);
+     }
+ 
++    private readonly HashSet<string> _reportedErrors = new();
++    private bool _errorMessageOpen;
++
++    /// <summary>
++    /// Logs and survives an unexpected error. The same error is reported to the user only once, and never while
++    /// another report is open: a fault in a timer must not stack a new modal box every 30 seconds (which also
++    /// blocked closing Armchro).
++    /// </summary>
+     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+     {
+         Log.Error("Unhandled UI exception.", e.Exception);
+@@ -150,8 +159,29 @@ public partial class App : Application
+             // ignore
+         }
+ 
+-        MessageBox.Show(
+-            "Something went wrong, but Armchro recovered and your tabs were saved.\n\n" + e.Exception.Message,
+-            "Armchro", MessageBoxButton.OK, MessageBoxImage.Warning);
++        var key = e.Exception.GetType().FullName + "|" + e.Exception.Message;
++        if (_errorMessageOpen || !_reportedErrors.Add(key))
++        {
++            return;
++        }
++
++#if ARMCHRO_TESTHOOKS
++        Testing.TestHooks.Record("error", e.Exception.Message);
++        if (Environment.GetEnvironmentVariable("ARMCHRO_TEST_PIPE") is { Length: > 0 })
++        {
++            return; // tests read the log and events; a modal box would block them
++        }
++#endif
++        _errorMessageOpen = true;
++        try
++        {
++            MessageBox.Show(
++                "Something went wrong, but Armchro recovered and your tabs were saved.\n\n" + e.Exception.Message,
++                "Armchro", MessageBoxButton.OK, MessageBoxImage.Warning);
++        }
++        finally
++        {
++            _errorMessageOpen = false;
++        }
+     }
+ }
+diff --git a/src/Armchro.App/Assets/web/warning.html b/src/Armchro.App/Assets/web/warning.html
+index 5171c13..c2281a2 100644
+--- a/src/Armchro.App/Assets/web/warning.html
++++ b/src/Armchro.App/Assets/web/warning.html
+@@ -7,15 +7,15 @@
+   <link rel="stylesheet" href="warning.css">
+ </head>
+ <body>
+-  <main>
++  <main aria-labelledby="title">
+     <div class="icon" aria-hidden="true">!</div>
+-    <h1>This site has been reported as dangerous</h1>
++    <h1 id="title">This site has been reported as dangerous</h1>
+     <p id="reason"></p>
+     <p class="address">Address: <span id="address"></span></p>
+     <p class="muted">Armchro blocked it to protect you. Attackers on this site might try to install malware or steal your passwords, messages or card details.</p>
+     <div class="actions">
+       <button id="back" class="primary" type="button">Go back to safety</button>
+-      <button id="details" type="button">Details</button>
++      <button id="details" type="button" aria-expanded="false" aria-controls="more">Details</button>
+     </div>
+     <section id="more" hidden>
+       <p class="muted">Matched list: <span id="list"></span>. Lists can occasionally contain mistakes. If you are sure this site is safe, you can continue. The decision is recorded in the Security center.</p>
+diff --git a/src/Armchro.App/Assets/web/warning.js b/src/Armchro.App/Assets/web/warning.js
+index ac64d77..ec59c66 100644
+--- a/src/Armchro.App/Assets/web/warning.js
++++ b/src/Armchro.App/Assets/web/warning.js
+@@ -12,6 +12,7 @@
+   });
+   document.getElementById('details').addEventListener('click', () => {
+     document.getElementById('more').hidden = false;
++    document.getElementById('details').setAttribute('aria-expanded', 'true');
+   });
+   document.getElementById('proceed').addEventListener('click', () => {
+     window.location.href = ACTION + '?' + new URLSearchParams({ type: 'proceed', url: url }).toString();
+diff --git a/src/Armchro.App/Browser/BrowserTab.cs b/src/Armchro.App/Browser/BrowserTab.cs
+index 9adadc9..6edd778 100644
+--- a/src/Armchro.App/Browser/BrowserTab.cs
++++ b/src/Armchro.App/Browser/BrowserTab.cs
+@@ -195,6 +195,37 @@ public sealed class BrowserTab : ObservableObject
+ 
+     public bool IsCrashed => Lifecycle == TabLifecycle.Crashed;
+ 
++    /// <summary>Why the page cannot be shown (null: the page's own process crashed). Shown on the crash panel.</summary>
++    public string? FailureReason { get; set; }
++
++    /// <summary>What screen readers announce for the tab in the tab strip (UI Automation uses the item's text).</summary>
++    public override string ToString()
++    {
++        var name = string.IsNullOrWhiteSpace(Title) ? "New tab" : Title;
++        var state = new List<string>();
++        if (IsActive)
++        {
++            state.Add("current tab");
++        }
++
++        if (IsPinned)
++        {
++            state.Add("pinned");
++        }
++
++        if (IsCrashed)
++        {
++            state.Add("crashed");
++        }
++
++        if (IsPlayingAudio)
++        {
++            state.Add("playing audio");
++        }
++
++        return state.Count == 0 ? name : name + " (" + string.Join(", ", state) + ")";
++    }
++
+     public PermissionPrompt? PendingPermission
+     {
+         get => _pendingPermission;
+diff --git a/src/Armchro.App/Browser/WebViewExtensions.cs b/src/Armchro.App/Browser/WebViewExtensions.cs
+new file mode 100644
+index 0000000..5c8d0c4
+--- /dev/null
++++ b/src/Armchro.App/Browser/WebViewExtensions.cs
+@@ -0,0 +1,30 @@
++using Microsoft.Web.WebView2.Core;
++using Microsoft.Web.WebView2.Wpf;
++
++namespace Armchro.App;
++
++public static class WebViewExtensions
++{
++    /// <summary>
++    /// The web view's engine object, or null when it has none yet or the engine's browser process has failed.
++    /// After a browser-process failure the WPF control's CoreWebView2 property throws instead of returning null
++    /// (measured with WebView2 150); every caller treats such a view like one without a page, until the
++    /// recovery code disposes it.
++    /// </summary>
++    public static CoreWebView2? LiveCore(this WebView2? webView)
++    {
++        if (webView is null)
++        {
++            return null;
++        }
++
++        try
++        {
++            return webView.CoreWebView2;
++        }
++        catch (InvalidOperationException)
++        {
++            return null;
++        }
++    }
++}
+diff --git a/src/Armchro.App/Infrastructure/A11y.cs b/src/Armchro.App/Infrastructure/A11y.cs
+new file mode 100644
+index 0000000..623988a
+--- /dev/null
++++ b/src/Armchro.App/Infrastructure/A11y.cs
+@@ -0,0 +1,98 @@
++using System.Windows;
++using System.Windows.Automation;
++using System.Windows.Controls;
++using System.Windows.Controls.Primitives;
++using System.Windows.Input;
++using System.Windows.Media;
++using System.Windows.Threading;
++
++namespace Armchro.App.Infrastructure;
++
++/// <summary>
++/// Keyboard and screen-reader support shared by every window.
++/// <list type="bullet">
++/// <item>Icon buttons are named after their tooltip (style setter in Controls.xaml); buttons with composite
++/// content are named where they are built. The accessibility test checks that no name is an icon glyph.</item>
++/// <item>Toolbar buttons can be reached with Tab, but clicking one with the mouse leaves the keyboard focus
++/// where it was (usually the web page), as in other browsers.</item>
++/// </list>
++/// </summary>
++public static class A11y
++{
++    /// <summary>Set by the icon-button styles: the button takes keyboard focus from the keyboard only.</summary>
++    public static readonly DependencyProperty FocusFromKeyboardOnlyProperty = DependencyProperty.RegisterAttached(
++        "FocusFromKeyboardOnly", typeof(bool), typeof(A11y), new PropertyMetadata(false));
++
++    public static bool GetFocusFromKeyboardOnly(DependencyObject d) => (bool)d.GetValue(FocusFromKeyboardOnlyProperty);
++
++    public static void SetFocusFromKeyboardOnly(DependencyObject d, bool value) => d.SetValue(FocusFromKeyboardOnlyProperty, value);
++
++    private static IInputElement? _focusBeforeClick;
++
++    public static void Register()
++    {
++        EventManager.RegisterClassHandler(typeof(ButtonBase), UIElement.PreviewMouseLeftButtonDownEvent,
++            new MouseButtonEventHandler(OnPreviewMouseDown), handledEventsToo: true);
++        EventManager.RegisterClassHandler(typeof(ButtonBase), ButtonBase.ClickEvent, new RoutedEventHandler(OnClick), handledEventsToo: true);
++    }
++
++    private static void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
++    {
++        if (sender is ButtonBase button && GetFocusFromKeyboardOnly(button) && !button.IsKeyboardFocused)
++        {
++            _focusBeforeClick = Keyboard.FocusedElement;
++        }
++    }
++
++    private static void OnClick(object sender, RoutedEventArgs e)
++    {
++        if (sender is not ButtonBase button || !GetFocusFromKeyboardOnly(button) || _focusBeforeClick is not { } previous)
++        {
++            return;
++        }
++
++        _focusBeforeClick = null;
++        button.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
++        {
++            // Only when the click left the focus on the button itself (a menu or field it opened keeps the focus).
++            if (ReferenceEquals(Keyboard.FocusedElement, button) && previous is UIElement { IsVisible: true } target)
++            {
++                target.Focus();
++            }
++        });
++    }
++
++    /// <summary>
++    /// Announces a message (security warnings, info bars) to screen readers without moving the focus. Use a TextBlock that shows the message.
++    /// </summary>
++    public static void Announce(FrameworkElement element, string message)
++    {
++        AutomationProperties.SetName(element, message);
++        AutomationProperties.SetLiveSetting(element, AutomationLiveSetting.Assertive);
++        element.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
++        {
++            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(element)
++                       ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element);
++            peer?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
++        });
++    }
++
++    /// <summary>All visual descendants (for the accessibility audit in the test build).</summary>
++    public static IEnumerable<DependencyObject> Descendants(DependencyObject root)
++    {
++        var stack = new Stack<DependencyObject>();
++        stack.Push(root);
++        while (stack.Count > 0)
++        {
++            var node = stack.Pop();
++            yield return node;
++            if (node is Visual or System.Windows.Media.Media3D.Visual3D)
++            {
++                for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
++                {
++                    stack.Push(VisualTreeHelper.GetChild(node, i));
++                }
++            }
++        }
++    }
++}
+diff --git a/src/Armchro.App/Infrastructure/NativeMethods.cs b/src/Armchro.App/Infrastructure/NativeMethods.cs
+index b516344..04a9113 100644
+--- a/src/Armchro.App/Infrastructure/NativeMethods.cs
++++ b/src/Armchro.App/Infrastructure/NativeMethods.cs
+@@ -30,6 +30,16 @@ internal static class NativeMethods
+     [DllImport("user32.dll")]
+     public static extern bool SetForegroundWindow(IntPtr hwnd);
+ 
++    [DllImport("user32.dll")]
++    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
++
++    /// <summary>Puts a child window (a hosted web view) above its siblings without moving, sizing or activating it.</summary>
++    public static void BringChildToTop(IntPtr hwnd)
++    {
++        const uint NoSize = 0x0001, NoMove = 0x0002, NoActivate = 0x0010, ShowWindow = 0x0040;
++        SetWindowPos(hwnd, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, NoSize | NoMove | NoActivate | ShowWindow);
++    }
++
+     [DllImport("dwmapi.dll")]
+     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+ 
+diff --git a/src/Armchro.App/Services/AppServices.cs b/src/Armchro.App/Services/AppServices.cs
+index 62c81d5..290900a 100644
+--- a/src/Armchro.App/Services/AppServices.cs
++++ b/src/Armchro.App/Services/AppServices.cs
+@@ -99,6 +99,7 @@ public sealed class AppServices
+             var environment = await CoreWebView2Environment.CreateAsync(null, EngineDataFolder, options);
+             StartupTimer.Mark("browser engine started");
+             environment.BrowserProcessExited += OnBrowserProcessExited;
++            environment.NewBrowserVersionAvailable += OnNewBrowserVersionAvailable;
+             Log.Info($"Browser engine started (WebView2 {environment.BrowserVersionString}).");
+             return environment;
+         }
+@@ -109,26 +110,86 @@ public sealed class AppServices
+         }
+     }
+ 
++    private readonly Queue<DateTime> _engineFailures = new();
++
++    /// <summary>
++    /// The engine's browser process ended. A normal exit (it also ends when no web view is left, for example when
++    /// the only open page crashed) is not a failure: the next page starts a new engine, and nothing is reloaded
++    /// on Armchro's own initiative. After a failure the windows keep all their tabs and reload the visible page,
++    /// unless the engine failed three times within a minute (then the user decides, so a page that brings the
++    /// engine down cannot cause an endless restart loop).
++    /// </summary>
+     private void OnBrowserProcessExited(object? sender, CoreWebView2BrowserProcessExitedEventArgs e)
+     {
+-        Log.Warn($"Browser engine exited ({e.BrowserProcessExitKind}).");
++        var failed = e.BrowserProcessExitKind == CoreWebView2BrowserProcessExitKind.Failed;
++        if (failed)
++        {
++            Log.Warn($"Browser engine failed (process {e.BrowserProcessId}).");
++        }
++        else
++        {
++            Log.Info($"Browser engine exited normally (process {e.BrowserProcessId}).");
++        }
++
+         if (sender is CoreWebView2Environment environment)
+         {
+             environment.BrowserProcessExited -= OnBrowserProcessExited;
++            environment.NewBrowserVersionAvailable -= OnNewBrowserVersionAvailable;
+         }
+ 
+         _environment = null;
+-        if (_shuttingDown)
++        if (_shuttingDown || !failed)
+         {
+             return;
+         }
+ 
++        var now = DateTime.UtcNow;
++        _engineFailures.Enqueue(now);
++        while (_engineFailures.Count > 0 && now - _engineFailures.Peek() > TimeSpan.FromMinutes(1))
++        {
++            _engineFailures.Dequeue();
++        }
++
++        var reloadVisiblePages = _engineFailures.Count < 3;
+         foreach (var context in _contexts.Values.ToList())
+         {
+-            context.RaiseEnvironmentLost();
++            context.RaiseEnvironmentLost(reloadVisiblePages);
+         }
+     }
+ 
++    private string? _announcedEngineVersion;
++
++    /// <summary>
++    /// The WebView2 Runtime was updated while Armchro runs. The running engine keeps the old version (and its
++    /// security fixes are missing) until every page is closed, so say that a restart applies the update.
++    /// </summary>
++    private void OnNewBrowserVersionAvailable(object? sender, object e)
++    {
++        string? available = null;
++        try
++        {
++            available = CoreWebView2Environment.GetAvailableBrowserVersionString();
++        }
++        catch (Exception ex)
++        {
++            Log.Warn("The updated browser engine version could not be read.", ex);
++        }
++
++        var running = (sender as CoreWebView2Environment)?.BrowserVersionString;
++        Log.Info($"Browser engine update installed: {available ?? "unknown version"} (running {running}).");
++        if (available is null || available == running || available == _announcedEngineVersion)
++        {
++            return;
++        }
++
++        _announcedEngineVersion = available;
++        _app.Dispatcher.BeginInvoke(() => LastActiveWindow?.ShowInfoBar(EngineUpdateMessage(available, running), warning: true));
++    }
++
++    internal static string EngineUpdateMessage(string available, string? running) =>
++        $"A browser engine update (WebView2 {available}) has been installed. It takes effect when you exit and restart Armchro; " +
++        $"until then pages run on version {running ?? "unknown"}.";
++
+     /// <summary>The engine's data folder for one engine profile (WebView2 names it WV2Profile_&lt;name&gt;).</summary>
+     public string EngineProfileFolder(string profileId) => Path.Combine(EngineDataFolder, "EBWebView", "WV2Profile_" + profileId);
+ 
+@@ -136,27 +197,38 @@ public sealed class AppServices
+     /// Removes the engine data of deleted profiles. Runs at startup, before any engine process exists that could
+     /// hold the files open. A folder that still cannot be removed is retried at the next start.
+     /// </summary>
++    /// <remarks>
++    /// Each entry only ever touches its own folder: entries that are not valid profile ids (a damaged or edited
++    /// app.json) or that name a profile which can still be opened are dropped without deleting anything, links
++    /// inside a folder are removed without following them, and a folder that is in use does not stop the others.
++    /// </remarks>
+     private void PurgeDeletedEngineProfiles()
+     {
+         var changed = false;
++        var engineProfiles = Path.GetFullPath(Path.Combine(EngineDataFolder, "EBWebView")) + Path.DirectorySeparatorChar;
+         foreach (var id in Settings.PendingEngineProfileDeletions.ToList())
+         {
+-            var folder = EngineProfileFolder(id);
+-            for (var attempt = 0; attempt < 3 && Directory.Exists(folder); attempt++)
++            var folder = ProfileManager.IsSafeId(id) ? Path.GetFullPath(EngineProfileFolder(id)) : null;
++            if (folder is null || !folder.StartsWith(engineProfiles, StringComparison.OrdinalIgnoreCase))
+             {
+-                try
+-                {
+-                    Directory.Delete(folder, recursive: true);
+-                }
+-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+-                {
+-                    Thread.Sleep(200);
+-                }
++                Log.Warn("Ignored an invalid entry in the list of deleted profiles.");
++                Settings.PendingEngineProfileDeletions.Remove(id);
++                changed = true;
++                continue;
++            }
++
++            if (Profiles.Get(id) is not null)
++            {
++                Log.Warn($"Profile {id} is listed as deleted but still exists; its data was left untouched.");
++                Settings.PendingEngineProfileDeletions.Remove(id);
++                changed = true;
++                continue;
+             }
+ 
+-            if (Directory.Exists(folder))
++            var leftovers = ProfileManager.DeleteFolder(folder, 3, 200);
++            if (leftovers.Count > 0)
+             {
+-                Log.Warn($"Engine data of deleted profile {id} is still in use; it will be removed at the next start.");
++                Log.Warn($"Engine data of deleted profile {id} is still in use ({leftovers.Count} item(s)); it will be removed at the next start.");
+                 continue;
+             }
+ 
+@@ -212,14 +284,12 @@ public sealed class AppServices
+ 
+         // First run (or lists deleted): nothing to load from disk, so the full lists, including the malware and
+         // phishing lists, exist only after a download. Start it now instead of after 20 s, and say so.
+-        var neverDownloaded = Settings.FilterLists.Where(l => l.Enabled && !l.IsBuiltIn && !Filters.HasCache(l)).Select(l => l.Name).ToList();
++        var neverDownloaded = ListsWithoutLocalCopy();
+         if (neverDownloaded.Count > 0)
+         {
+             Log.Info($"No local copy of {neverDownloaded.Count} filter list(s); downloading them now.");
+-            LastActiveWindow?.ShowInfoBar("Downloading the ad, tracker and dangerous-site lists for the first time. Until they are ready, " +
+-                                          "only Microsoft Defender SmartScreen and Armchro's small built-in lists protect you.");
+             _filterUpdateTimer.Interval = TimeSpan.FromHours(1);
+-            _ = UpdateFilterListsAsync(force: false);
++            _ = DownloadFirstListsAsync(LastActiveWindow);
+         }
+ 
+         _filterUpdateTimer.Start();
+@@ -410,6 +480,75 @@ public sealed class AppServices
+                  $"managed heap {info.HeapSizeBytes / 1048576} MB (committed {info.TotalCommittedBytes / 1048576} MB, fragmented {info.FragmentedBytes / 1048576} MB).");
+     }
+ 
++    private List<FilterListSubscription> ListsWithoutLocalCopy()
++        => Settings.FilterLists.Where(l => l.Enabled && !l.IsBuiltIn && !Filters.HasCache(l)).ToList();
++
++    /// <summary>
++    /// First run: downloads the full lists at once and says what protects the user meanwhile. The notice applies
++    /// only while it is true: once the lists are active it is replaced by a short confirmation that closes by itself;
++    /// if lists could not be downloaded, by a warning naming them, which closes when a later attempt succeeds.
++    /// </summary>
++    private async Task DownloadFirstListsAsync(MainWindow? window)
++    {
++        var notice = window?.ShowInfoBar("Downloading the ad, tracker and dangerous-site lists for the first time. Until they are ready, " +
++                                         "only Microsoft Defender SmartScreen and Armchro's small built-in lists protect you.");
++        string? failure = null;
++        try
++        {
++            // Returns after the engine was rebuilt with everything that was downloaded.
++            if (await Filters.UpdateAsync(force: false) > 0)
++            {
++                ReleaseUnusedMemory();
++            }
++        }
++        catch (Exception ex)
++        {
++            Log.Warn("Filter list update failed.", ex);
++            failure = ex.Message;
++        }
++
++        var missing = ListsWithoutLocalCopy();
++        if (window is null || window.IsClosing)
++        {
++            return;
++        }
++
++        window.CloseInfoBar(notice);
++        if (failure is null && missing.Count == 0)
++        {
++            Log.Info($"First download finished; the full filter lists are active ({Filters.Engine.NetworkRuleCount} network rules).");
++            window.ShowInfoBar("The ad, tracker and dangerous-site lists are downloaded and active.", closeAfter: TimeSpan.FromSeconds(8));
++            return;
++        }
++
++        var allMissing = missing.Count > 0 && missing.Count == Settings.FilterLists.Count(l => l.Enabled && !l.IsBuiltIn);
++        var message = failure is not null && missing.Count == 0
++            ? $"The downloaded lists could not be loaded ({failure}). Until they are, only Microsoft Defender SmartScreen and Armchro's small built-in lists protect you."
++            : allMissing
++                ? "The ad, tracker and dangerous-site lists could not be downloaded (no internet connection, or the list servers could not be reached). Until they are, only Microsoft Defender " +
++                  "SmartScreen and Armchro's small built-in lists protect you. Armchro tries again every hour (or Settings, Privacy and blocking, Update lists now)."
++                : $"Not every list could be downloaded: {string.Join(", ", missing.Select(l => l.Name))} {(missing.Count == 1 ? "is" : "are")} not active yet; " +
++                  "the other lists are. Armchro tries again every hour (or Settings, Privacy and blocking, Update lists now).";
++        var warning = window.ShowInfoBar(message, warning: true);
++
++        // Closes the warning once a later download (hourly, or from Settings) has made every list active.
++        EventHandler? onEngineChanged = null;
++        onEngineChanged = (_, _) => window.Dispatcher.BeginInvoke(() =>
++        {
++            if (window.IsClosing || !window.IsLoaded)
++            {
++                Filters.EngineChanged -= onEngineChanged;
++            }
++            else if (ListsWithoutLocalCopy().Count == 0)
++            {
++                Filters.EngineChanged -= onEngineChanged;
++                Log.Info("All filter lists are active now.");
++                window.CloseInfoBar(warning);
++            }
++        });
++        Filters.EngineChanged += onEngineChanged;
++    }
++
+     public async Task<int> UpdateFilterListsAsync(bool force)
+     {
+         try
+@@ -460,6 +599,29 @@ public sealed class AppServices
+             throw new InvalidOperationException("The last profile cannot be deleted.");
+         }
+ 
++        // 0. Record the deletion before anything is removed. If Armchro is interrupted from here on, the profile can
++        //    no longer be opened half-deleted, and the next start finishes the job: Armchro's data through
++        //    ProfileManager, the engine's data through PurgeDeletedEngineProfiles.
++        Profiles.MarkForDeletion(profile.Id);
++        if (!Settings.PendingEngineProfileDeletions.Contains(profile.Id))
++        {
++            Settings.PendingEngineProfileDeletions.Add(profile.Id);
++        }
++
++        if (Settings.LastProfileId == profile.Id)
++        {
++            Settings.LastProfileId = Profiles.Default.Id;
++        }
++
++        SaveAppSettings();
++#if ARMCHRO_TESTHOOKS
++        if (Environment.GetEnvironmentVariable("ARMCHRO_E2E_EXIT_DURING_PROFILE_DELETION") == "1")
++        {
++            Log.Warn("TEST BUILD: exiting in the middle of a profile deletion.");
++            Environment.Exit(70); // simulates a crash or power loss right after the deletion was recorded
++        }
++#endif
++
+         // 1. Close the profile's windows and release its files (database connections, session, statistics).
+         if (_contexts.Remove(profile.Id, out var context))
+         {
+@@ -497,20 +659,10 @@ public sealed class AppServices
+         }
+ 
+         // The engine removes its folder when its process exits, but not always completely (measured); Armchro
+-        // checks at the next start and removes whatever is left before the engine runs again.
+-        if (!Settings.PendingEngineProfileDeletions.Contains(profile.Id))
+-        {
+-            Settings.PendingEngineProfileDeletions.Add(profile.Id);
+-            SaveAppSettings();
+-        }
++        // checks at the next start (step 0 recorded it) and removes whatever is left before the engine runs again.
+ 
+         // 3. Armchro's own data. The profile leaves the list only when its folder is really gone.
+         var leftovers = await Task.Run(() => Profiles.Delete(profile.Id));
+-        if (Settings.LastProfileId == profile.Id)
+-        {
+-            Settings.LastProfileId = Profiles.Default.Id;
+-            SaveAppSettings();
+-        }
+ 
+         Log.Info($"Profile {profile.Id} deletion: {(leftovers.Count == 0 ? "data folder removed" : leftovers.Count + " item(s) left for the next start")}; " +
+                  $"engine data {(engineError is null ? "marked for deletion" : "NOT marked: " + engineError)}.");
+diff --git a/src/Armchro.App/Services/DownloadService.cs b/src/Armchro.App/Services/DownloadService.cs
+index e5faf92..3042c59 100644
+--- a/src/Armchro.App/Services/DownloadService.cs
++++ b/src/Armchro.App/Services/DownloadService.cs
+@@ -108,6 +108,11 @@ public sealed class DownloadItem : ObservableObject
+         }
+     }
+ 
++    /// <summary>What a screen reader announces for the row: file, state and any security warning.</summary>
++    public string AccessibleName => FileName + ", " + StatusText + (IsDangerous ? ". Warning: " + Record.Danger : string.Empty);
++
++    public override string ToString() => AccessibleName; // lists without their own item names (sidebar, library)
++
+     internal void SampleSpeed()
+     {
+         var now = DateTime.UtcNow;
+@@ -137,6 +142,7 @@ public sealed class DownloadItem : ObservableObject
+         OnPropertyChanged(nameof(IsHeld));
+         OnPropertyChanged(nameof(CanReview));
+         OnPropertyChanged(nameof(FileName));
++        OnPropertyChanged(nameof(AccessibleName));
+     }
+ }
+ 
+@@ -442,7 +448,11 @@ public sealed class DownloadService
+         }
+     }
+ 
+-    /// <summary>Reopens the engine's download panel, where SmartScreen's Keep/Delete decision is made.</summary>
++    /// <summary>
++    /// Shows the engine's download panel, where SmartScreen's Keep/Delete decision is made: the window and tab that
++    /// started the download come to the front first (the panel belongs to that page and is drawn only while it
++    /// is visible), also when that tab has been closed in the meantime.
++    /// </summary>
+     public static bool Review(DownloadItem item)
+     {
+         if (!item.CanReview)
+@@ -450,16 +460,16 @@ public sealed class DownloadService
+             return false;
+         }
+ 
+-        try
++        foreach (var window in App.Services.Windows.ToList())
+         {
+-            item.Owner!.OpenDefaultDownloadDialog();
+-            return true;
+-        }
+-        catch (Exception ex)
+-        {
+-            Log.Warn("The engine's download panel could not be opened.", ex);
+-            return false;
++            if (window.ShowEngineDownloadPanel(item.Owner!))
++            {
++                return true;
++            }
+         }
++
++        Log.Warn("The page that started a download held by SmartScreen is gone; its download panel cannot be shown.");
++        return false;
+     }
+ 
+     public void Cancel(DownloadItem item)
+diff --git a/src/Armchro.App/Services/NetworkMonitor.cs b/src/Armchro.App/Services/NetworkMonitor.cs
+index be61ac6..e5f6ff2 100644
+--- a/src/Armchro.App/Services/NetworkMonitor.cs
++++ b/src/Armchro.App/Services/NetworkMonitor.cs
+@@ -112,7 +112,7 @@ public sealed class NetworkMonitor : IDisposable
+ 
+     public async Task AttachAsync(BrowserTab tab)
+     {
+-        var core = tab.WebView?.CoreWebView2;
++        var core = tab.WebView.LiveCore();
+         if (core is null || _subscriptions.ContainsKey(tab.Id))
+         {
+             return;
+diff --git a/src/Armchro.App/Services/ProfileContext.cs b/src/Armchro.App/Services/ProfileContext.cs
+index 1871530..3ea5a1b 100644
+--- a/src/Armchro.App/Services/ProfileContext.cs
++++ b/src/Armchro.App/Services/ProfileContext.cs
+@@ -89,7 +89,8 @@ public sealed class ProfileContext : IDisposable
+ 
+     public event EventHandler? SettingsChanged;
+ 
+-    public event EventHandler? EnvironmentLost;
++    /// <summary>The engine failed. The argument says whether windows reload their visible page (false after repeated failures).</summary>
++    public event EventHandler<bool>? EnvironmentLost;
+ 
+     /// <summary>The browser engine shared by all profiles (one browser, GPU and network process in total).</summary>
+     public Task<CoreWebView2Environment> GetEnvironmentAsync() => _services.GetEnvironmentAsync();
+@@ -103,7 +104,7 @@ public sealed class ProfileContext : IDisposable
+         return options;
+     }
+ 
+-    internal void RaiseEnvironmentLost() => EnvironmentLost?.Invoke(this, EventArgs.Empty);
++    internal void RaiseEnvironmentLost(bool reloadVisiblePages) => EnvironmentLost?.Invoke(this, reloadVisiblePages);
+ 
+     private readonly CoreWebView2?[] _workerFilterOwners = new CoreWebView2?[2];
+ 
+@@ -118,7 +119,7 @@ public sealed class ProfileContext : IDisposable
+         var slot = isPrivate ? 1 : 0;
+         var live = Windows.Where(w => w.IsPrivate == isPrivate && !w.IsClosing)
+             .SelectMany(w => w.Tabs)
+-            .Select(t => t.WebView?.CoreWebView2)
++            .Select(t => t.WebView.LiveCore())
+             .OfType<CoreWebView2>()
+             .ToList();
+         if (_workerFilterOwners[slot] is { } owner && live.Any(c => ReferenceEquals(c, owner)))
+diff --git a/src/Armchro.App/Theming/Controls.xaml b/src/Armchro.App/Theming/Controls.xaml
+index 2b3df75..af58e88 100644
+--- a/src/Armchro.App/Theming/Controls.xaml
++++ b/src/Armchro.App/Theming/Controls.xaml
+@@ -1,5 +1,17 @@
+ <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
++                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++                    xmlns:a="clr-namespace:Armchro.App.Infrastructure">
++
++    <!-- Keyboard focus: a 2 px ring in the accent colour (the system's dotted black line is invisible on dark themes). Shown when focus moves by keyboard. -->
++    <Style x:Key="FocusRing">
++        <Setter Property="Control.Template">
++            <Setter.Value>
++                <ControlTemplate>
++                    <Rectangle Margin="-2" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" RadiusX="4" RadiusY="4" SnapsToDevicePixels="True" />
++                </ControlTemplate>
++            </Setter.Value>
++        </Setter>
++    </Style>
+ 
+     <!-- Window -->
+     <Style x:Key="ThemedWindow" TargetType="Window">
+@@ -52,7 +64,11 @@
+         <Setter Property="Width" Value="{DynamicResource IconButtonSize}" />
+         <Setter Property="Height" Value="{DynamicResource IconButtonSize}" />
+         <Setter Property="Cursor" Value="Hand" />
+-        <Setter Property="Focusable" Value="False" />
++        <!-- Reachable with Tab; a mouse click leaves the focus where it was (A11y.FocusFromKeyboardOnly). -->
++        <Setter Property="Focusable" Value="True" />
++        <Setter Property="a:A11y.FocusFromKeyboardOnly" Value="True" />
++        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Template">
+             <Setter.Value>
+                 <ControlTemplate TargetType="ButtonBase">
+@@ -83,6 +99,7 @@
+ 
+     <!-- Caption buttons -->
+     <Style x:Key="CaptionButton" TargetType="Button">
++        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Background" Value="Transparent" />
+         <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
+@@ -126,6 +143,7 @@
+     <Style TargetType="Button">
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+         <Setter Property="BorderThickness" Value="1" />
+         <Setter Property="Padding" Value="14,0" />
+@@ -189,6 +207,7 @@
+         <Setter Property="Foreground" Value="White" />
+     </Style>
+     <Style x:Key="LinkButton" TargetType="Button">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+         <Setter Property="Cursor" Value="Hand" />
+         <Setter Property="Template">
+@@ -207,6 +226,7 @@
+ 
+     <!-- Flat list-style button used in menus and panels -->
+     <Style x:Key="RowButton" TargetType="Button">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Background" Value="Transparent" />
+         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+@@ -262,6 +282,7 @@
+ 
+     <!-- CheckBox as a switch -->
+     <Style TargetType="CheckBox">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Cursor" Value="Hand" />
+         <Setter Property="Margin" Value="0,4" />
+@@ -298,6 +319,7 @@
+ 
+     <!-- RadioButton -->
+     <Style TargetType="RadioButton">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Cursor" Value="Hand" />
+         <Setter Property="Margin" Value="0,4" />
+@@ -422,6 +444,7 @@
+         </Setter>
+     </Style>
+     <Style TargetType="ComboBox">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+@@ -592,6 +615,7 @@
+         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+     </Style>
+     <Style TargetType="ListBoxItem">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="Padding" Value="{DynamicResource ListItemPadding}" />
+         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+@@ -621,6 +645,7 @@
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+     </Style>
+     <Style TargetType="TreeViewItem">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+         <Setter Property="IsExpanded" Value="True" />
+         <Setter Property="Template">
+@@ -663,6 +688,7 @@
+         </Setter>
+     </Style>
+     <Style TargetType="TabItem">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+         <Setter Property="Cursor" Value="Hand" />
+         <Setter Property="Template">
+@@ -705,6 +731,7 @@
+ 
+     <!-- Slider -->
+     <Style TargetType="Slider">
++        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+     </Style>
+ 
+diff --git a/src/Armchro.App/Windows/LibraryWindow.xaml.cs b/src/Armchro.App/Windows/LibraryWindow.xaml.cs
+index 10a7bf2..66990d6 100644
+--- a/src/Armchro.App/Windows/LibraryWindow.xaml.cs
++++ b/src/Armchro.App/Windows/LibraryWindow.xaml.cs
+@@ -492,7 +492,7 @@ public static class ClearBrowsingDataDialog
+ 
+                 if (kinds != 0)
+                 {
+-                    var core = browser.Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null);
++                    var core = browser.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null);
+                     if (core is null)
+                     {
+                         status.Text = "Open a web page in this window first, then try again (the browser engine is needed to clear site data).";
+diff --git a/src/Armchro.App/Windows/MainWindow.AddressBar.cs b/src/Armchro.App/Windows/MainWindow.AddressBar.cs
+index 6c91a78..755f27e 100644
+--- a/src/Armchro.App/Windows/MainWindow.AddressBar.cs
++++ b/src/Armchro.App/Windows/MainWindow.AddressBar.cs
+@@ -1,4 +1,4 @@
+-﻿using System.Net.Http;
++using System.Net.Http;
+ using System.Text.Json;
+ using System.Windows;
+ using System.Windows.Controls;
+@@ -15,7 +15,11 @@ using Microsoft.Web.WebView2.Core;
+ 
+ namespace Armchro.App.Windows;
+ 
+-public sealed record SuggestionItem(string Glyph, string Title, string Detail, string Url, bool IsRemote = false);
++public sealed record SuggestionItem(string Glyph, string Title, string Detail, string Url, bool IsRemote = false)
++{
++    /// <summary>What screen readers announce for the suggestion (not the record's field list).</summary>
++    public override string ToString() => Title == Detail || string.IsNullOrEmpty(Detail) ? Title : Title + ", " + Detail;
++}
+ 
+ public partial class MainWindow
+ {
+@@ -179,7 +183,7 @@ public partial class MainWindow
+ 
+     private void GoBack()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is { CanGoBack: true } core)
++        if (_activeTab?.WebView.LiveCore() is { CanGoBack: true } core)
+         {
+             core.GoBack();
+         }
+@@ -187,7 +191,7 @@ public partial class MainWindow
+ 
+     private void GoForward()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is { CanGoForward: true } core)
++        if (_activeTab?.WebView.LiveCore() is { CanGoForward: true } core)
+         {
+             core.GoForward();
+         }
+@@ -210,7 +214,7 @@ public partial class MainWindow
+     {
+         if (_activeTab?.IsLoading == true)
+         {
+-            _activeTab.WebView?.CoreWebView2?.Stop();
++            _activeTab.WebView.LiveCore()?.Stop();
+             _activeTab.IsLoading = false;
+             UpdateNavigationButtons();
+         }
+@@ -228,7 +232,7 @@ public partial class MainWindow
+             return;
+         }
+ 
+-        if (tab.WebView?.CoreWebView2 is not { } core)
++        if (tab.WebView.LiveCore() is not { } core)
+         {
+             tab.Lifecycle = TabLifecycle.NotLoaded;
+             _ = EnsureWebViewAsync(tab);
+@@ -250,7 +254,7 @@ public partial class MainWindow
+     private async Task DuplicateWithHistoryStepAsync(BrowserTab tab, int step)
+     {
+         // Opens the previous page in a new tab (Ctrl+click on Back).
+-        if (tab.WebView?.CoreWebView2 is not { } core)
++        if (tab.WebView.LiveCore() is not { } core)
+         {
+             return;
+         }
+@@ -274,7 +278,7 @@ public partial class MainWindow
+ 
+     private async void BackForward_RightClick(object sender, MouseButtonEventArgs e)
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is not { } core || sender is not Button button)
++        if (_activeTab?.WebView.LiveCore() is not { } core || sender is not Button button)
+         {
+             return;
+         }
+@@ -784,7 +788,7 @@ public partial class MainWindow
+     private void SetSitePermission(string origin, string kind, SitePermissionState state)
+     {
+         Context.Db.Permissions.Set(origin, kind, state);
+-        if (Enum.TryParse<CoreWebView2PermissionKind>(kind, out var permissionKind) && _activeTab?.WebView?.CoreWebView2 is { } core)
++        if (Enum.TryParse<CoreWebView2PermissionKind>(kind, out var permissionKind) && _activeTab?.WebView.LiveCore() is { } core)
+         {
+             var engineState = state switch
+             {
+@@ -798,7 +802,7 @@ public partial class MainWindow
+ 
+     private async Task ClearSiteDataAsync(BrowserTab tab, string origin)
+     {
+-        if (tab.WebView?.CoreWebView2 is not { } core)
++        if (tab.WebView.LiveCore() is not { } core)
+         {
+             return;
+         }
+diff --git a/src/Armchro.App/Windows/MainWindow.Panels.cs b/src/Armchro.App/Windows/MainWindow.Panels.cs
+index d4ca2e6..b1c1959 100644
+--- a/src/Armchro.App/Windows/MainWindow.Panels.cs
++++ b/src/Armchro.App/Windows/MainWindow.Panels.cs
+@@ -1,4 +1,5 @@
+-﻿using System.Windows;
++using System.Windows;
++using System.Windows.Automation;
+ using System.Windows.Controls;
+ using System.Windows.Controls.Primitives;
+ using System.Windows.Input;
+@@ -12,7 +13,11 @@ using Armchro.Core.Settings;
+ 
+ namespace Armchro.App.Windows;
+ 
+-public sealed record LinkItem(string Glyph, string Title, string Detail, string? Url, object? Tag = null);
++public sealed record LinkItem(string Glyph, string Title, string Detail, string? Url, object? Tag = null)
++{
++    /// <summary>What screen readers announce for the row (not the record's field list).</summary>
++    public override string ToString() => string.IsNullOrEmpty(Detail) ? Title : Title + ", " + Detail;
++}
+ 
+ public partial class MainWindow
+ {
+@@ -104,7 +109,7 @@ public partial class MainWindow
+     private static void ToggleMute(BrowserTab tab)
+     {
+         tab.IsMuted = !tab.IsMuted;
+-        if (tab.WebView?.CoreWebView2 is { } core)
++        if (tab.WebView.LiveCore() is { } core)
+         {
+             core.IsMuted = tab.IsMuted;
+         }
+@@ -272,13 +277,13 @@ public partial class MainWindow
+                     OpenFindBar();
+                     break;
+                 case Key.P when !shift:
+-                    _activeTab?.WebView?.CoreWebView2?.ShowPrintUI(Microsoft.Web.WebView2.Core.CoreWebView2PrintDialogKind.Browser);
++                    _activeTab?.WebView.LiveCore()?.ShowPrintUI(Microsoft.Web.WebView2.Core.CoreWebView2PrintDialogKind.Browser);
+                     break;
+                 case Key.S when shift:
+                     ToggleSidebar();
+                     break;
+                 case Key.I when shift:
+-                    _activeTab?.WebView?.CoreWebView2?.OpenDevToolsWindow();
++                    _activeTab?.WebView.LiveCore()?.OpenDevToolsWindow();
+                     break;
+                 case Key.OemPlus:
+                 case Key.Add:
+@@ -339,7 +344,7 @@ public partial class MainWindow
+                     ToggleFullscreen();
+                     break;
+                 case Key.F12:
+-                    _activeTab?.WebView?.CoreWebView2?.OpenDevToolsWindow();
++                    _activeTab?.WebView.LiveCore()?.OpenDevToolsWindow();
+                     break;
+                 case Key.F3 when shift:
+                     FindPrevious();
+@@ -374,7 +379,7 @@ public partial class MainWindow
+                     CloseFindBar();
+                     break;
+                 case Key.Escape when _activeTab?.IsLoading == true && !AddressBar.IsKeyboardFocused:
+-                    _activeTab.WebView?.CoreWebView2?.Stop();
++                    _activeTab.WebView.LiveCore()?.Stop();
+                     break;
+                 default:
+                     handled = false;
+@@ -446,7 +451,7 @@ public partial class MainWindow
+             return item;
+         }
+ 
+-        var core = _activeTab?.WebView?.CoreWebView2;
++        var core = _activeTab?.WebView.LiveCore();
+         menu.Items.Add(Item("New tab", Glyphs.Add, "Ctrl+T", () => NewTab()));
+         menu.Items.Add(Item("New window", Glyphs.NewWindow, "Ctrl+N", () => App.Services.OpenWindow(Context, IsPrivate)));
+         menu.Items.Add(Item("New private window", Glyphs.Private, "Ctrl+Shift+N", () => App.Services.OpenWindow(Context, true)));
+@@ -585,6 +590,7 @@ public partial class MainWindow
+             ToolTip = bookmark.IsFolder ? bookmark.Title : $"{bookmark.Title}\n{bookmark.Url}",
+             Tag = bookmark,
+         };
++        AutomationProperties.SetName(button, bookmark.IsFolder ? "Folder: " + bookmark.Title : bookmark.Title);
+         button.Click += (_, _) =>
+         {
+             if (bookmark.IsFolder)
+@@ -920,6 +926,7 @@ public partial class MainWindow
+         Grid.SetColumn(text, 1);
+         grid.Children.Add(text);
+         var button = new Button { Content = grid, Style = (Style)FindResource("RowButton"), IsEnabled = action != null || true };
++        AutomationProperties.SetName(button, $"{profile.Name}, {subtitle}");
+         if (action != null)
+         {
+             button.Click += (_, _) => action();
+@@ -934,6 +941,7 @@ public partial class MainWindow
+         content.Children.Add(new TextBlock { Text = glyph, Style = (Style)FindResource("Glyph"), Width = 30, HorizontalAlignment = HorizontalAlignment.Left });
+         content.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+         var button = new Button { Content = content, Style = (Style)FindResource("RowButton") };
++        AutomationProperties.SetName(button, text);
+         button.Click += (_, _) =>
+         {
+             ProfilePopup.IsOpen = false;
+diff --git a/src/Armchro.App/Windows/MainWindow.Tabs.cs b/src/Armchro.App/Windows/MainWindow.Tabs.cs
+index 6da85d5..de72f54 100644
+--- a/src/Armchro.App/Windows/MainWindow.Tabs.cs
++++ b/src/Armchro.App/Windows/MainWindow.Tabs.cs
+@@ -9,7 +9,7 @@ using Armchro.App.Services;
+ using Armchro.App.Theming;
+ using Armchro.Core.Data;
+ using Armchro.Core.Logging;
+-using Armchro.Core.Navigation;
++using Armchro.Core.Navigation;
+ using Armchro.Core.Performance;
+ using Armchro.Core.Privacy;
+ using Armchro.Core.Sessions;
+@@ -119,6 +119,7 @@ public partial class MainWindow
+             return;
+         }
+ 
++        HideOrphanPanelPage(); // a closed tab's page shown for its download panel gives way
+         var previous = _activeTab;
+         if (previous != null)
+         {
+@@ -150,7 +151,7 @@ public partial class MainWindow
+         else
+         {
+             tab.WebView.Visibility = ActiveViewVisibility;
+-            if (tab.WebView.CoreWebView2 is { } core)
++            if (tab.WebView.LiveCore() is { } core)
+             {
+                 core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+             }
+@@ -223,7 +224,7 @@ public partial class MainWindow
+ 
+         if (tab.WebView is { } webView)
+         {
+-            var core = webView.CoreWebView2;
++            var core = webView.LiveCore();
+             if (core != null && Downloads.HasActiveDownloads(core))
+             {
+                 // Keep the engine alive (hidden and muted) until its downloads finish.
+@@ -297,15 +298,125 @@ public partial class MainWindow
+ 
+     private void OnDownloadOwnerIdle(object? sender, CoreWebView2 owner)
+     {
+-        var orphan = _orphanWebViews.FirstOrDefault(w => ReferenceEquals(w.CoreWebView2, owner));
++        var orphan = _orphanWebViews.FirstOrDefault(w => ReferenceEquals(w.LiveCore(), owner));
+         if (orphan != null)
+         {
++            if (ReferenceEquals(_shownOrphan, orphan))
++            {
++                HideOrphanPanelPage();
++            }
++
+             _orphanWebViews.Remove(orphan);
+             WebHost.Children.Remove(orphan);
+             orphan.Dispose();
+         }
+     }
+ 
++    private WebView2? _shownOrphan;
++
++    /// <summary>
++    /// Shows the engine's download panel of <paramref name="owner"/> if it is a page of this window (an open tab,
++    /// or a closed tab kept alive for its downloads). Measured with WebView2 150: a panel the engine opens while
++    /// the window is in the background, or while the page is hidden, is not drawn, yet the engine reports it as
++    /// open and ignores further requests to open it. So the window and page come to the front first and the
++    /// panel is closed and opened again.
++    /// </summary>
++    internal bool ShowEngineDownloadPanel(CoreWebView2 owner)
++    {
++        var tab = Tabs.FirstOrDefault(t => ReferenceEquals(t.WebView.LiveCore(), owner));
++        var orphan = tab is null ? _orphanWebViews.FirstOrDefault(w => ReferenceEquals(w.LiveCore(), owner)) : null;
++        if (tab is null && orphan is null)
++        {
++            return false;
++        }
++
++        DownloadsPopup.IsOpen = false; // Armchro's own list would cover the panel
++        if (WindowState == WindowState.Minimized)
++        {
++            WindowState = WindowState.Normal;
++        }
++
++        Activate();
++        if (tab != null)
++        {
++            if (tab != _activeTab)
++            {
++                ActivateTab(tab);
++            }
++        }
++        else
++        {
++            // The tab was closed while SmartScreen still held its download: show that page until the panel closes.
++            // Web views are separate native windows, so the current page is hidden meanwhile and the closed tab's
++            // page raised explicitly.
++            _activeTab?.WebView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
++            orphan!.Visibility = Visibility.Visible;
++            orphan.UpdateLayout();
++            if (orphan.Handle != IntPtr.Zero)
++            {
++                NativeMethods.BringChildToTop(orphan.Handle);
++            }
++
++            _shownOrphan = orphan;
++            owner.IsDefaultDownloadDialogOpenChanged += OnShownOrphanPanelChanged;
++            ShowInfoBar("The tab that started this download was closed. Its page is shown until you close the download panel.");
++        }
++
++        _ = ReopenEngineDownloadPanelAsync(owner, tab?.WebView ?? orphan!);
++        return true;
++    }
++
++    private async Task ReopenEngineDownloadPanelAsync(CoreWebView2 owner, WebView2 view)
++    {
++        try
++        {
++            await Dispatcher.InvokeAsync(() => view.Focus(), System.Windows.Threading.DispatcherPriority.Background);
++
++            // Measured: a panel requested while the page is not yet drawing again (it was hidden a moment ago) is
++            // reported open but not drawn. Wait until the page has painted two frames (animation frames run only
++            // for a visible page), at most two seconds (a frozen page never paints).
++            var painted = owner.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
++                "{\"expression\":\"new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))\",\"awaitPromise\":true}");
++            await Task.WhenAny(painted, Task.Delay(2000));
++            if (owner.IsDefaultDownloadDialogOpen)
++            {
++                owner.CloseDefaultDownloadDialog();
++                await Task.Delay(150);
++            }
++
++            owner.OpenDefaultDownloadDialog();
++        }
++        catch (Exception ex)
++        {
++            Log.Warn("The engine's download panel could not be opened.", ex);
++        }
++    }
++
++    private void OnShownOrphanPanelChanged(object? sender, object e)
++    {
++        if (sender is CoreWebView2 { IsDefaultDownloadDialogOpen: false })
++        {
++            HideOrphanPanelPage();
++        }
++    }
++
++    private void HideOrphanPanelPage()
++    {
++        if (_shownOrphan is not { } orphan)
++        {
++            return;
++        }
++
++        _shownOrphan = null;
++        if (orphan.LiveCore() is { } core)
++        {
++            core.IsDefaultDownloadDialogOpenChanged -= OnShownOrphanPanelChanged;
++        }
++
++        orphan.Visibility = Visibility.Collapsed;
++        UpdateActiveViewVisibility();
++    }
++
+     /// <summary>Frees a background tab's engine but keeps its place, title and address (Performance manager, auto-unload).</summary>
+     public bool UnloadTab(BrowserTab tab)
+     {
+@@ -314,7 +425,7 @@ public partial class MainWindow
+             return false;
+         }
+ 
+-        if (tab.WebView.CoreWebView2 is { } core && Downloads.HasActiveDownloads(core))
++        if (tab.WebView.LiveCore() is { } core && Downloads.HasActiveDownloads(core))
+         {
+             return false;
+         }
+@@ -329,7 +440,7 @@ public partial class MainWindow
+ 
+     public async Task<bool> SleepTabAsync(BrowserTab tab)
+     {
+-        if (tab.IsActive || tab.Lifecycle != TabLifecycle.Live || tab.WebView?.CoreWebView2 is not { } core)
++        if (tab.IsActive || tab.Lifecycle != TabLifecycle.Live || tab.WebView.LiveCore() is not { } core)
+         {
+             return false;
+         }
+@@ -355,7 +466,7 @@ public partial class MainWindow
+ 
+     private TabFacts Facts(BrowserTab tab)
+     {
+-        var core = tab.WebView?.CoreWebView2;
++        var core = tab.WebView.LiveCore();
+         return new TabFacts(
+             tab.IsActive, tab.IsPinned, core != null, tab.Lifecycle == TabLifecycle.Sleeping, tab.IsPlayingAudio, tab.LastAudible,
+             tab.UsesCaptureDevices, tab.PendingPermission != null, core != null && Downloads.HasActiveDownloads(core),
+@@ -372,7 +483,7 @@ public partial class MainWindow
+         var now = TestOverrides.Now;
+         foreach (var tab in Tabs.ToList())
+         {
+-            if (tab.IsActive || tab.WebView?.CoreWebView2 is not { } core)
++            if (tab.IsActive || tab.WebView.LiveCore() is not { } core)
+             {
+                 continue;
+             }
+@@ -466,6 +577,7 @@ public partial class MainWindow
+             if (tab.WebView == webView)
+             {
+                 DisposeWebView(tab);
++                tab.FailureReason = "The browser engine could not be started (" + ex.Message.Trim() + ").";
+                 tab.Lifecycle = TabLifecycle.Crashed;
+                 tab.IsLoading = false;
+                 tab.PendingUrl = url;
+@@ -481,10 +593,20 @@ public partial class MainWindow
+             return;
+         }
+ 
++        if (webView.LiveCore() is not { } created)
++        {
++            // The engine failed while this view was being created; the tab waits for the next load.
++            DisposeWebView(tab);
++            tab.Lifecycle = TabLifecycle.Unloaded;
++            tab.IsLoading = false;
++            tab.PendingUrl = url;
++            return;
++        }
++
+         StartupTimer.Mark("first web view created");
+         ConfigureWebView(tab, webView);
+         Context.EnsureWorkerRequestFilter(IsPrivate);
+-        await TrackUnsavedWorkAsync(tab, webView.CoreWebView2); // before the first document loads
++        await TrackUnsavedWorkAsync(tab, created); // before the first document loads
+         if (tab.WebView != webView || !Tabs.Contains(tab))
+         {
+             return;
+@@ -557,7 +679,7 @@ public partial class MainWindow
+ 
+     private void ConfigureWebView(BrowserTab tab, WebView2 webView)
+     {
+-        var core = webView.CoreWebView2;
++        var core = webView.LiveCore()!; // checked by the caller
+         var s = core.Settings;
+         s.AreBrowserAcceleratorKeysEnabled = false; // Armchro handles browser shortcuts itself
+         s.AreDefaultContextMenusEnabled = true;
+@@ -716,7 +838,7 @@ public partial class MainWindow
+             return;
+         }
+ 
+-        if (!Context.Filters.FullEngineReady.IsCompleted && !WebAssets.IsInternal(url) && tab.WebView?.CoreWebView2 != null)
++        if (!Context.Filters.FullEngineReady.IsCompleted && !WebAssets.IsInternal(url) && tab.WebView.LiveCore() != null)
+         {
+             // Right after startup: no web page loads before the full lists (including the malicious-site lists)
+             // are active, however long building them takes on this PC.
+@@ -724,7 +846,7 @@ public partial class MainWindow
+             return;
+         }
+ 
+-        if (tab.WebView?.CoreWebView2 is { } core)
++        if (tab.WebView.LiveCore() is { } core)
+         {
+             try
+             {
+@@ -766,7 +888,7 @@ public partial class MainWindow
+             ShowInfoBar("Ad, tracker and dangerous-site lists are still loading. Pages opened now are not fully protected.", warning: true);
+         }
+ 
+-        if (!Tabs.Contains(tab) || tab.WebView?.CoreWebView2 is not { } core)
++        if (!Tabs.Contains(tab) || tab.WebView.LiveCore() is not { } core)
+         {
+             return;
+         }
+@@ -1055,7 +1177,7 @@ public partial class MainWindow
+             var newTab = CreateTab(null, activate: !background, opener: tab, loadNow: false);
+             newTab.Title = uri;
+             await EnsureWebViewAsync(newTab, navigate: false);
+-            if (newTab.WebView?.CoreWebView2 is { } newCore)
++            if (newTab.WebView.LiveCore() is { } newCore)
+             {
+                 e.NewWindow = newCore;
+             }
+@@ -1153,6 +1275,12 @@ public partial class MainWindow
+         }
+     }
+ 
++    /// <summary>
++    /// A page's own process ended: only the tabs whose page lived in that process show the crash panel (with
++    /// their address kept for Reload); every other tab, and its typed text, is untouched. Failures of the
++    /// engine's browser process are handled once for all windows (AppServices.OnBrowserProcessExited); GPU,
++    /// network and utility processes are restarted by the engine itself.
++    /// </summary>
+     private void OnProcessFailed(BrowserTab tab, CoreWebView2ProcessFailedEventArgs e)
+     {
+         Log.Warn($"Process failure: {e.ProcessFailedKind} ({e.Reason}, exit {e.ExitCode}).");
+@@ -1161,10 +1289,23 @@ public partial class MainWindow
+             case CoreWebView2ProcessFailedKind.RenderProcessExited:
+                 Dispatcher.BeginInvoke(() =>
+                 {
++                    if (!Tabs.Contains(tab) || tab.WebView is null)
++                    {
++                        return;
++                    }
++
+                     tab.PendingUrl = string.IsNullOrEmpty(tab.Url) ? tab.PendingUrl : tab.Url;
+                     DisposeWebView(tab);
++                    tab.FailureReason = e.Reason switch
++                    {
++                        CoreWebView2ProcessFailedReason.OutOfMemory => "The page ran out of memory.",
++                        CoreWebView2ProcessFailedReason.Terminated => "The page's process was ended by another program (for example Task Manager).",
++                        CoreWebView2ProcessFailedReason.LaunchFailed => "The page's process could not be started.",
++                        _ => null,
++                    };
+                     tab.Lifecycle = TabLifecycle.Crashed;
+                     tab.IsLoading = false;
++                    tab.IsPlayingAudio = false;
+                     if (tab == _activeTab)
+                     {
+                         UpdateTabStatusPanel();
+@@ -1186,6 +1327,7 @@ public partial class MainWindow
+ 
+         tab.PendingUrl = string.IsNullOrEmpty(tab.Url) ? tab.PendingUrl : tab.Url;
+         DisposeWebView(tab);
++        tab.FailureReason = null;
+         tab.Lifecycle = TabLifecycle.NotLoaded;
+         if (tab.IsActive)
+         {
+@@ -1197,6 +1339,7 @@ public partial class MainWindow
+     {
+         if (_activeTab is { } tab)
+         {
++            tab.FailureReason = null;
+             tab.Lifecycle = TabLifecycle.NotLoaded;
+             _ = EnsureWebViewAsync(tab);
+         }
+@@ -1208,10 +1351,15 @@ public partial class MainWindow
+         if (tab is { IsCrashed: true })
+         {
+             TabStatusGlyph.Text = Glyphs.Error;
+-            TabStatusTitle.Text = "This page crashed";
+-            TabStatusText.Text = "Something went wrong while displaying this page. Other tabs are not affected.";
++            TabStatusTitle.Text = tab.FailureReason is null ? "This page crashed" : "This page could not be displayed";
++            TabStatusText.Text = (tab.FailureReason ?? "Something went wrong while displaying this page.") +
++                                 " Your other tabs are still open. Text typed into this page that had not been sent or saved could not be kept.";
+             TabStatusButton.Content = "Reload";
+             TabStatusPanel.Visibility = Visibility.Visible;
++            A11y.Announce(TabStatusText, TabStatusTitle.Text + ". " + TabStatusText.Text);
++#if ARMCHRO_TESTHOOKS
++            Armchro.App.Testing.TestHooks.Record("crash-panel", TabStatusTitle.Text + " | " + TabStatusText.Text);
++#endif
+         }
+         else
+         {
+@@ -1295,7 +1443,7 @@ public partial class MainWindow
+ 
+     private async Task RenderNewTabPageAsync(BrowserTab tab)
+     {
+-        var core = tab.WebView?.CoreWebView2;
++        var core = tab.WebView.LiveCore();
+         if (core is null || !WebAssets.IsNewTab(core.Source))
+         {
+             return;
+@@ -1434,7 +1582,7 @@ public partial class MainWindow
+ 
+                 break;
+             case "back":
+-                if (tab.WebView?.CoreWebView2 is { CanGoBack: true } core)
++                if (tab.WebView.LiveCore() is { CanGoBack: true } core)
+                 {
+                     core.GoBack();
+                 }
+@@ -1471,7 +1619,7 @@ public partial class MainWindow
+ 
+     public void OpenFindBar()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is null)
++        if (_activeTab?.WebView.LiveCore() is null)
+         {
+             return;
+         }
+@@ -1491,7 +1639,7 @@ public partial class MainWindow
+         FindCount.Text = string.Empty;
+         try
+         {
+-            _activeTab?.WebView?.CoreWebView2?.Find.Stop();
++            _activeTab?.WebView.LiveCore()?.Find.Stop();
+         }
+         catch
+         {
+@@ -1505,7 +1653,7 @@ public partial class MainWindow
+ 
+     private async Task StartFindAsync()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is not { } core)
++        if (_activeTab?.WebView.LiveCore() is not { } core)
+         {
+             return;
+         }
+@@ -1582,7 +1730,7 @@ public partial class MainWindow
+ 
+     private void FindNext()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is { } core && FindBox.Text.Length > 0)
++        if (_activeTab?.WebView.LiveCore() is { } core && FindBox.Text.Length > 0)
+         {
+             core.Find.FindNext();
+         }
+@@ -1590,7 +1738,7 @@ public partial class MainWindow
+ 
+     private void FindPrevious()
+     {
+-        if (_activeTab?.WebView?.CoreWebView2 is { } core && FindBox.Text.Length > 0)
++        if (_activeTab?.WebView.LiveCore() is { } core && FindBox.Text.Length > 0)
+         {
+             core.Find.FindPrevious();
+         }
+@@ -1606,7 +1754,7 @@ public partial class MainWindow
+ 
+     public void Zoom(int direction)
+     {
+-        if (_activeTab?.WebView is not { } webView)
++        if (_activeTab?.WebView is not { } webView || webView.LiveCore() is null)
+         {
+             return;
+         }
+diff --git a/src/Armchro.App/Windows/MainWindow.TestHooks.cs b/src/Armchro.App/Windows/MainWindow.TestHooks.cs
+index 4cf45b1..66d20e5 100644
+--- a/src/Armchro.App/Windows/MainWindow.TestHooks.cs
++++ b/src/Armchro.App/Windows/MainWindow.TestHooks.cs
+@@ -23,13 +23,27 @@ public partial class MainWindow
+             ["pendingUrl"] = t.PendingUrl,
+             ["title"] = t.Title,
+             ["lifecycle"] = t.Lifecycle.ToString(),
+-            ["hasWebView"] = t.WebView?.CoreWebView2 != null,
++            ["hasWebView"] = t.WebView.LiveCore() != null,
+             ["active"] = t.IsActive,
+             ["pinned"] = t.IsPinned,
+             ["loading"] = t.IsLoading,
+             ["audio"] = t.IsPlayingAudio,
+             ["blocked"] = t.BlockedCount,
++            ["failureReason"] = t.FailureReason,
+         }).ToArray()),
++        ["statusPanel"] = TabStatusPanel.Visibility == System.Windows.Visibility.Visible ? TabStatusTitle.Text + " | " + TabStatusText.Text : null,
++        ["orphans"] = new JsonArray(_orphanWebViews.Select(o => (JsonNode)new JsonObject
++        {
++            ["visibility"] = o.Visibility.ToString(),
++            ["isVisible"] = o.IsVisible,
++            ["size"] = $"{o.ActualWidth}x{o.ActualHeight}",
++            ["inHost"] = WebHost.Children.Contains(o),
++            ["handle"] = o.Handle.ToInt64(),
++            ["shown"] = ReferenceEquals(o, _shownOrphan),
++            ["panelOpen"] = o.LiveCore()?.IsDefaultDownloadDialogOpen,
++        }).ToArray()),
++        ["activeView"] = _activeTab?.WebView is { } v ? $"{v.Visibility} {v.ActualWidth}x{v.ActualHeight} handle {v.Handle.ToInt64()}" : null,
++        ["infoBars"] = new JsonArray(MessageBars.Children.OfType<System.Windows.Controls.Border>().Select(b => (JsonNode)(b.Tag as string ?? string.Empty)).ToArray()),
+     };
+ 
+     private BrowserTab TestTab(JsonObject request) => Tabs[request["tab"]?.GetValue<int>() ?? Tabs.IndexOf(_activeTab!)];
+@@ -63,7 +77,7 @@ public partial class MainWindow
+                 return (await DetectUnsavedWorkAsync(TestTab(request))).ToString();
+             case "eval":
+             {
+-                var core = TestTab(request).WebView?.CoreWebView2 ?? throw new InvalidOperationException("tab has no live web view");
++                var core = TestTab(request).WebView.LiveCore() ?? throw new InvalidOperationException("tab has no live web view");
+                 var parameters = new JsonObject
+                 {
+                     ["expression"] = request["script"]!.GetValue<string>(),
+@@ -83,7 +97,7 @@ public partial class MainWindow
+ 
+             case "cdp":
+             {
+-                var core = TestTab(request).WebView?.CoreWebView2 ?? throw new InvalidOperationException("tab has no live web view");
++                var core = TestTab(request).WebView.LiveCore() ?? throw new InvalidOperationException("tab has no live web view");
+                 var raw = await core.CallDevToolsProtocolMethodAsync(request["method"]!.GetValue<string>(), request["params"]?.ToJsonString() ?? "{}");
+                 return JsonNode.Parse(raw);
+             }
+@@ -91,7 +105,7 @@ public partial class MainWindow
+             case "engine":
+             {
+                 var env = Context.EnvironmentOrNull;
+-                var core = Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null);
++                var core = Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null);
+                 return new JsonObject
+                 {
+                     ["version"] = env?.BrowserVersionString,
+@@ -104,6 +118,61 @@ public partial class MainWindow
+                 };
+             }
+ 
++            case "process-frames":
++            {
++                // Which engine process shows which page (to end one page's process from outside, like a crash would).
++                var env = Context.EnvironmentOrNull ?? throw new InvalidOperationException("no engine");
++                var infos = await env.GetProcessExtendedInfosAsync();
++                return new JsonArray(infos.Select(p => (JsonNode)new JsonObject
++                {
++                    ["pid"] = p.ProcessInfo.ProcessId,
++                    ["kind"] = p.ProcessInfo.Kind.ToString(),
++                    ["frames"] = new JsonArray(p.AssociatedFrameInfos.Select(f => (JsonNode)(f.Source ?? string.Empty)).ToArray()),
++                }).ToArray());
++            }
++
++            case "show-infobar":
++                ShowInfoBar(request["text"]!.GetValue<string>(), request["action"]?.GetValue<string>(), request["action"] is null ? null : () => { }, warning: true);
++                return true;
++            case "a11y-audit":
++                return await TestAccessibilityAuditAsync(request["invoke"]?.AsArray().Select(n => n!.GetValue<string>()).ToList() ?? new List<string>());
++            case "tab-order":
++            {
++                // Keyboard navigation with Tab (or Shift+Tab) from the address bar, the way FocusManager moves it.
++                var backwards = request["backwards"]?.GetValue<bool>() == true;
++                AddressBar.Focus();
++                var visited = new JsonArray();
++                for (var i = 0; i < (request["steps"]?.GetValue<int>() ?? 40); i++)
++                {
++                    if (System.Windows.Input.Keyboard.FocusedElement is not System.Windows.UIElement current)
++                    {
++                        break;
++                    }
++
++                    current.MoveFocus(new System.Windows.Input.TraversalRequest(backwards
++                        ? System.Windows.Input.FocusNavigationDirection.Previous
++                        : System.Windows.Input.FocusNavigationDirection.Next));
++                    await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Input);
++                    var focused = System.Windows.Input.Keyboard.FocusedElement as System.Windows.FrameworkElement;
++                    visited.Add(focused is null ? null : new JsonObject
++                    {
++                        ["type"] = focused.GetType().Name,
++                        ["name"] = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(focused)?.GetName(),
++                        ["xname"] = focused.Name,
++                        ["focusRing"] = focused is System.Windows.Controls.TextBox || ReferenceEquals(focused.FocusVisualStyle, FindResource("FocusRing")),
++                    });
++                    if (ReferenceEquals(focused, AddressBar) || focused is Microsoft.Web.WebView2.Wpf.WebView2)
++                    {
++                        break;
++                    }
++                }
++
++                return visited;
++            }
++
++            case "reload-crashed":
++                TabStatusButton_Click(this, new System.Windows.RoutedEventArgs());
++                return true;
+             case "downloads":
+                 return new JsonArray(Downloads.Items.Select(i => (JsonNode)new JsonObject
+                 {
+@@ -119,7 +188,7 @@ public partial class MainWindow
+                     ["engineUi"] = i.UsesEngineUi,
+                     ["canReview"] = i.CanReview,
+                     ["status"] = i.StatusText,
+-                    ["motw"] = File.Exists(i.Record.FilePath) ? (File.Exists(i.Record.FilePath + ":Zone.Identifier") ? File.ReadAllText(i.Record.FilePath + ":Zone.Identifier") : null) : null,
++                    ["motw"] = TestReadZoneIdentifier(i.Record.FilePath),
+                 }).ToArray());
+             case "open-download":
+             {
+@@ -151,9 +220,9 @@ public partial class MainWindow
+             case "review-download":
+                 return Services.DownloadService.Review(Downloads.Items[request["item"]?.GetValue<int>() ?? 0]);
+             case "engine-download-dialog-open":
+-                return TestTab(request).WebView!.CoreWebView2.IsDefaultDownloadDialogOpen;
++                return TestTab(request).WebView.LiveCore()!.IsDefaultDownloadDialogOpen;
+             case "close-engine-download-dialog":
+-                TestTab(request).WebView!.CoreWebView2.CloseDefaultDownloadDialog();
++                TestTab(request).WebView.LiveCore()!.CloseDefaultDownloadDialog();
+                 return true;
+             case "answer-permission":
+             {
+@@ -185,6 +254,117 @@ public partial class MainWindow
+         }
+     }
+ 
++    /// <summary>
++    /// What a screen reader gets for every visible control of the window and of the pop-ups opened by the named
++    /// buttons (pressed through their automation interface, like assistive technology would): its name, whether
++    /// Tab reaches it, and whether keyboard focus is drawn visibly.
++    /// </summary>
++    private async Task<JsonArray> TestAccessibilityAuditAsync(List<string> invoke)
++    {
++        var result = new JsonArray();
++        var ring = FindResource("FocusRing");
++        void Audit(System.Windows.DependencyObject root, string where)
++        {
++            foreach (var node in Infrastructure.A11y.Descendants(root))
++            {
++                if (node is not System.Windows.FrameworkElement { IsVisible: true } fe
++                    || fe is not (System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox
++                        or System.Windows.Controls.ListBoxItem or System.Windows.Controls.Slider or System.Windows.Controls.MenuItem))
++                {
++                    continue;
++                }
++
++                if (fe.TemplatedParent is System.Windows.Controls.ComboBox)
++                {
++                    continue; // the drop-down part of a combo box (the combo box itself is checked)
++                }
++
++                var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(fe);
++                result.Add(new JsonObject
++                {
++                    ["where"] = where,
++                    ["type"] = fe.GetType().Name,
++                    ["name"] = peer?.GetName(),
++                    ["xname"] = fe.Name,
++                    ["tooltip"] = fe.ToolTip as string,
++                    ["tabStop"] = fe.Focusable && System.Windows.Input.KeyboardNavigation.GetIsTabStop(fe),
++                    ["focusRing"] = fe is System.Windows.Controls.TextBox || ReferenceEquals(fe.FocusVisualStyle, ring),
++                });
++            }
++        }
++
++        Audit(this, "window");
++
++        // Items of lists that are not ListBoxes (the tab strips) are announced by the text of their data item.
++        foreach (var items in new System.Windows.Controls.ItemsControl[] { TabStrip, VerticalTabStrip, BookmarkBarItems, SidebarList })
++        {
++            if (!items.IsVisible || System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(items) is not { } listPeer)
++            {
++                continue;
++            }
++
++            foreach (var child in listPeer.GetChildren() ?? new List<System.Windows.Automation.Peers.AutomationPeer>())
++            {
++                result.Add(new JsonObject
++                {
++                    ["where"] = "list:" + items.Name,
++                    ["type"] = "Item",
++                    ["name"] = child.GetName(),
++                    ["xname"] = items.Name,
++                    ["tabStop"] = false,
++                    ["focusRing"] = false,
++                });
++            }
++        }
++
++        foreach (var name in invoke)
++        {
++            if (FindName(name) is not System.Windows.Controls.Button button)
++            {
++                throw new ArgumentException("no button " + name);
++            }
++
++            var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
++            ((System.Windows.Automation.Provider.IInvokeProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)!).Invoke();
++            await Task.Delay(400);
++            foreach (var popup in new[] { SiteInfoPopup, ShieldPopup, BookmarkPopup, DownloadsPopup, ProfilePopup }.Where(p => p.IsOpen && p.Child != null))
++            {
++                Audit(popup.Child, name);
++                popup.IsOpen = false;
++            }
++        }
++
++        return result;
++    }
++
++    /// <summary>
++    /// The file's Mark of the Web. The engine and Microsoft Defender may still be writing or scanning it, so it is
++    /// read with full sharing and a few short retries ("(busy)" if it stays locked).
++    /// </summary>
++    private static string? TestReadZoneIdentifier(string path)
++    {
++        var stream = path + ":Zone.Identifier";
++        for (var attempt = 0; attempt < 5; attempt++)
++        {
++            try
++            {
++                if (!File.Exists(path) || !File.Exists(stream))
++                {
++                    return null;
++                }
++
++                using var s = new FileStream(stream, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
++                return new StreamReader(s).ReadToEnd();
++            }
++            catch (IOException)
++            {
++                Thread.Sleep(100);
++            }
++        }
++
++        return "(busy)";
++    }
++
+     /// <summary>The path a user's "close tab" click takes.</summary>
+     private Task<bool> TestCloseTabAsync(BrowserTab tab) => RequestCloseTabsAsync([tab]);
+ 
+diff --git a/src/Armchro.App/Windows/MainWindow.UnsavedWork.cs b/src/Armchro.App/Windows/MainWindow.UnsavedWork.cs
+index a3ee658..50fa69e 100644
+--- a/src/Armchro.App/Windows/MainWindow.UnsavedWork.cs
++++ b/src/Armchro.App/Windows/MainWindow.UnsavedWork.cs
+@@ -66,7 +66,7 @@ public partial class MainWindow
+     /// <summary>Checks the page and all of its frames. A sleeping page is judged by the check taken before it slept.</summary>
+     internal async Task<UnsavedWork> DetectUnsavedWorkAsync(BrowserTab tab)
+     {
+-        if (tab.WebView?.CoreWebView2 is not { } core)
++        if (tab.WebView.LiveCore() is not { } core)
+         {
+             return UnsavedWork.None; // nothing loaded, nothing typed
+         }
+@@ -115,28 +115,47 @@ public partial class MainWindow
+         }
+     }
+ 
+-    /// <summary>Asks before discarding typed text in any of <paramref name="tabs"/>. True means go ahead.</summary>
++    /// <summary>
++    /// Asks before discarding typed text in any of <paramref name="tabs"/>. True means go ahead. A page that
++    /// cannot be checked (it is not responding, or busy for more than two seconds) may hold typed text too, so
++    /// the user is asked about it as well instead of losing it silently.
++    /// </summary>
+     private async Task<bool> ConfirmDiscardTypedTextAsync(IReadOnlyCollection<BrowserTab> tabs, string action, string confirmText)
+     {
+-        var withWork = new List<BrowserTab>();
+-        foreach (var tab in tabs)
++        var list = tabs.ToList();
++        var results = await Task.WhenAll(list.Select(DetectUnsavedWorkAsync)); // in parallel: hung pages wait 2 s each
++        var withWork = list.Where((_, i) => results[i] == UnsavedWork.Present).ToList();
++        var notChecked = list.Where((_, i) => results[i] == UnsavedWork.Unknown).ToList();
++        if (withWork.Count == 0 && notChecked.Count == 0)
+         {
+-            if (await DetectUnsavedWorkAsync(tab) == UnsavedWork.Present)
+-            {
+-                withWork.Add(tab);
+-            }
++            return true;
+         }
+ 
+-        if (withWork.Count == 0)
++        var lines = new List<string>();
++        if (withWork.Count == 1 && notChecked.Count == 0)
+         {
+-            return true;
++            lines.Add($"\"{withWork[0].Title}\" contains text you typed that has not been sent or saved.");
++        }
++        else if (withWork.Count == 0 && notChecked.Count == 1)
++        {
++            lines.Add($"\"{notChecked[0].Title}\" is not responding, so Armchro cannot check whether it contains text you typed.");
++        }
++        else
++        {
++            if (withWork.Count > 0)
++            {
++                lines.Add($"{withWork.Count} tab(s) contain text you typed that has not been sent or saved:");
++                lines.AddRange(withWork.Take(5).Select(t => "• " + t.Title));
++            }
++
++            if (notChecked.Count > 0)
++            {
++                lines.Add($"{notChecked.Count} tab(s) are not responding and could not be checked for typed text:");
++                lines.AddRange(notChecked.Take(5).Select(t => "• " + t.Title));
++            }
+         }
+ 
+-        var names = string.Join("\n", withWork.Take(5).Select(t => "• " + t.Title));
+-        var message = (withWork.Count == 1
+-                          ? $"\"{withWork[0].Title}\" contains text you typed that has not been sent or saved."
+-                          : $"{withWork.Count} tabs contain text you typed that has not been sent or saved:\n{names}")
+-                      + $"\n\nIf you {action}, that text will be lost.";
++        var message = string.Join("\n", lines) + $"\n\nIf you {action}, typed text that has not been sent or saved will be lost.";
+         return Dialogs.Confirm(this, "Discard typed text?", message, confirmText, danger: true);
+     }
+ 
+diff --git a/src/Armchro.App/Windows/MainWindow.xaml b/src/Armchro.App/Windows/MainWindow.xaml
+index 9e11761..8fd61b8 100644
+--- a/src/Armchro.App/Windows/MainWindow.xaml
++++ b/src/Armchro.App/Windows/MainWindow.xaml
+@@ -77,9 +77,9 @@
+                                VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                     <Button x:Name="AudioButton" Grid.Column="2" Style="{StaticResource SmallIconButton}" Content="&#xE767;"
+                             Visibility="{Binding ShowAudioIndicator, Converter={StaticResource BoolToVisibility}}"
+-                            Click="TabAudio_Click" ToolTip="Mute or unmute this tab" />
++                            Click="TabAudio_Click" ToolTip="Mute or unmute this tab" AutomationProperties.Name="{Binding Title, StringFormat=Mute or unmute: {0}}" />
+                     <Button x:Name="CloseButton" Grid.Column="3" Style="{StaticResource SmallIconButton}" Content="&#xE711;"
+-                            Click="TabClose_Click" ToolTip="Close tab (Ctrl+W)" />
++                            Click="TabClose_Click" ToolTip="Close tab (Ctrl+W)" AutomationProperties.Name="{Binding Title, StringFormat=Close tab: {0}}" />
+                 </Grid>
+             </Border>
+             <DataTemplate.Triggers>
+@@ -124,8 +124,10 @@
+                     <TextBlock x:Name="TitleText" Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="10,0,4,0"
+                                VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                     <Button x:Name="AudioButton" Grid.Column="2" Style="{StaticResource SmallIconButton}" Content="&#xE767;"
+-                            Visibility="{Binding ShowAudioIndicator, Converter={StaticResource BoolToVisibility}}" Click="TabAudio_Click" />
+-                    <Button x:Name="CloseButton" Grid.Column="3" Style="{StaticResource SmallIconButton}" Content="&#xE711;" Click="TabClose_Click" />
++                            Visibility="{Binding ShowAudioIndicator, Converter={StaticResource BoolToVisibility}}" Click="TabAudio_Click"
++                            ToolTip="Mute or unmute this tab" AutomationProperties.Name="{Binding Title, StringFormat=Mute or unmute: {0}}" />
++                    <Button x:Name="CloseButton" Grid.Column="3" Style="{StaticResource SmallIconButton}" Content="&#xE711;" Click="TabClose_Click"
++                            ToolTip="Close tab (Ctrl+W)" AutomationProperties.Name="{Binding Title, StringFormat=Close tab: {0}}" />
+                 </Grid>
+             </Border>
+             <DataTemplate.Triggers>
+@@ -243,7 +245,7 @@
+                     </Grid.ColumnDefinitions>
+                     <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                   PreviewMouseWheel="TabScroller_PreviewMouseWheel" WindowChrome.IsHitTestVisibleInChrome="True">
+-                        <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource HorizontalTabTemplate}" VerticalAlignment="Bottom">
++                        <ItemsControl x:Name="TabStrip" Focusable="False" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource HorizontalTabTemplate}" VerticalAlignment="Bottom">
+                             <ItemsControl.ItemsPanel>
+                                 <ItemsPanelTemplate>
+                                     <StackPanel Orientation="Horizontal" />
+@@ -291,7 +293,7 @@
+                             </Grid.ColumnDefinitions>
+                             <Button x:Name="SiteInfoButton" Style="{StaticResource IconButton}" Content="&#xE946;" FontSize="13" Margin="4,0,0,0"
+                                     Width="28" Height="26" Click="SiteInfo_Click" ToolTip="View site information" />
+-                            <TextBox x:Name="AddressBar" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,0"
++                            <TextBox x:Name="AddressBar" Grid.Column="1" AutomationProperties.Name="Address and search bar" Background="Transparent" BorderThickness="0" Padding="4,0"
+                                      MinHeight="0" VerticalContentAlignment="Center"
+                                      GotKeyboardFocus="AddressBar_GotKeyboardFocus" LostKeyboardFocus="AddressBar_LostKeyboardFocus"
+                                      PreviewMouseLeftButtonDown="AddressBar_PreviewMouseLeftButtonDown"
+@@ -341,7 +343,7 @@
+             <Border x:Name="BookmarksBar" Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"
+                     Padding="8,0,8,4">
+                 <Grid>
+-                    <ItemsControl x:Name="BookmarkBarItems">
++                    <ItemsControl x:Name="BookmarkBarItems" Focusable="False">
+                         <ItemsControl.ItemsPanel>
+                             <ItemsPanelTemplate>
+                                 <WrapPanel Orientation="Horizontal" MaxHeight="30" ClipToBounds="True" />
+@@ -376,7 +378,7 @@
+                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                             <Button Content="Open it" Click="PopupOpen_Click" Margin="0,0,8,0" />
+                             <Button Content="Always allow on this site" Click="PopupAllow_Click" Margin="0,0,8,0" />
+-                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE711;" Click="PopupDismiss_Click" />
++                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE711;" Click="PopupDismiss_Click" ToolTip="Dismiss" />
+                         </StackPanel>
+                         <TextBlock x:Name="PopupText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                     </DockPanel>
+@@ -388,7 +390,7 @@
+             <Border x:Name="FindBar" Grid.Row="4" Visibility="Collapsed" Background="{DynamicResource SurfaceBrush}"
+                     BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,5">
+                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+-                    <TextBox x:Name="FindBox" Width="260" TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown" />
++                    <TextBox x:Name="FindBox" Width="260" AutomationProperties.Name="Find on page" TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown" />
+                     <TextBlock x:Name="FindCount" Margin="10,0" VerticalAlignment="Center" MinWidth="60" Foreground="{DynamicResource TextMutedBrush}" />
+                     <Button Style="{StaticResource IconButton}" Content="&#xE70E;" Click="FindPrevious_Click" ToolTip="Previous (Shift+Enter)" />
+                     <Button Style="{StaticResource IconButton}" Content="&#xE70D;" Click="FindNext_Click" ToolTip="Next (Enter)" />
+@@ -410,7 +412,7 @@
+                             </StackPanel>
+                         </Button>
+                         <ScrollViewer VerticalScrollBarVisibility="Auto">
+-                            <ItemsControl x:Name="VerticalTabStrip" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource VerticalTabTemplate}" />
++                            <ItemsControl x:Name="VerticalTabStrip" Focusable="False" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource VerticalTabTemplate}" />
+                         </ScrollViewer>
+                     </DockPanel>
+                 </Border>
+@@ -425,9 +427,9 @@
+                                 <RadioButton x:Name="SidebarHistoryTab" Content="History" GroupName="Sidebar" Checked="SidebarTab_Checked" Margin="0,0,12,0" />
+                                 <RadioButton x:Name="SidebarDownloadsTab" Content="Downloads" GroupName="Sidebar" Checked="SidebarTab_Checked" />
+                             </StackPanel>
+-                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE711;" HorizontalAlignment="Right" Click="SidebarToggle_Click" />
++                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE711;" HorizontalAlignment="Right" Click="SidebarToggle_Click" ToolTip="Close sidebar" />
+                         </Grid>
+-                        <TextBox x:Name="SidebarSearch" DockPanel.Dock="Top" Margin="8,4,8,6" TextChanged="SidebarSearch_TextChanged" ToolTip="Filter" />
++                        <TextBox x:Name="SidebarSearch" DockPanel.Dock="Top" Margin="8,4,8,6" TextChanged="SidebarSearch_TextChanged" ToolTip="Filter" AutomationProperties.Name="Filter the sidebar" />
+                         <ListBox x:Name="SidebarList" Margin="4,0,4,4" MouseDoubleClick="SidebarList_MouseDoubleClick" KeyDown="SidebarList_KeyDown" />
+                     </DockPanel>
+                 </Border>
+@@ -485,7 +487,7 @@
+                     <StackPanel>
+                         <TextBlock x:Name="BookmarkPopupTitle" Text="Bookmark added" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSizeLarge}" Margin="0,0,0,12" />
+                         <TextBlock Text="Name" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+-                        <TextBox x:Name="BookmarkNameBox" Margin="0,0,0,10" />
++                        <TextBox x:Name="BookmarkNameBox" Margin="0,0,0,10" AutomationProperties.Name="Bookmark name" />
+                         <TextBlock Text="Folder" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                         <ComboBox x:Name="BookmarkFolderBox" DisplayMemberPath="Title" Margin="0,0,0,14" />
+                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+@@ -507,7 +509,14 @@
+                             </StackPanel>
+                         </Grid>
+                         <TextBlock x:Name="DownloadsEmpty" DockPanel.Dock="Top" Style="{StaticResource Muted}" Text="No downloads yet." Margin="6,4,6,10" />
+-                        <ListBox x:Name="DownloadsList" MaxHeight="420" ItemTemplate="{StaticResource DownloadTemplate}" MouseDoubleClick="DownloadsList_MouseDoubleClick" />
++                        <ListBox x:Name="DownloadsList" MaxHeight="420" ItemTemplate="{StaticResource DownloadTemplate}" MouseDoubleClick="DownloadsList_MouseDoubleClick"
++                         AutomationProperties.Name="Downloads">
++                    <ListBox.ItemContainerStyle>
++                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
++                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
++                        </Style>
++                    </ListBox.ItemContainerStyle>
++                </ListBox>
+                     </DockPanel>
+                 </Border>
+             </Popup>
+diff --git a/src/Armchro.App/Windows/MainWindow.xaml.cs b/src/Armchro.App/Windows/MainWindow.xaml.cs
+index 5116b88..018f8f2 100644
+--- a/src/Armchro.App/Windows/MainWindow.xaml.cs
++++ b/src/Armchro.App/Windows/MainWindow.xaml.cs
+@@ -262,7 +262,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+             if (tab.WebView is { } wv)
+             {
+                 wv.DefaultBackgroundColor = ThemeManager.ToDrawingColor(theme.PageBackground);
+-                if (wv.CoreWebView2 is { } core)
++                if (wv.LiveCore() is { } core)
+                 {
+                     ApplyEngineSettings(core);
+                 }
+@@ -317,7 +317,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+         UpdateProfileButton();
+         foreach (var tab in Tabs)
+         {
+-            if (tab.WebView?.CoreWebView2 is { } core && WebAssets.IsNewTab(core.Source))
++            if (tab.WebView.LiveCore() is { } core && WebAssets.IsNewTab(core.Source))
+             {
+                 _ = RenderNewTabPageAsync(tab);
+             }
+@@ -355,8 +355,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+         }
+ 
+         var minimized = WindowState == WindowState.Minimized;
+-        view.Visibility = minimized ? Visibility.Hidden : Visibility.Visible;
+-        if (view.CoreWebView2 is { } core)
++        view.Visibility = minimized ? Visibility.Hidden : _shownOrphan != null ? Visibility.Collapsed : Visibility.Visible;
++        if (view.LiveCore() is { } core)
+         {
+             core.MemoryUsageTargetLevel = minimized && Settings.Performance.LowMemoryForBackgroundTabs
+                 ? Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Low
+@@ -485,7 +485,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+             WindowState = state.State;
+             ApplyLayout();
+             OnWindowStateChanged();
+-            if (state.Html && _activeTab?.WebView?.CoreWebView2 is { ContainsFullScreenElement: true } core)
++            if (state.Html && _activeTab?.WebView.LiveCore() is { ContainsFullScreenElement: true } core)
+             {
+                 _ = core.ExecuteScriptAsync("document.exitFullscreen && document.exitFullscreen().catch(()=>{})");
+             }
+@@ -494,7 +494,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+ 
+     // ------------------------------------------------------------------ info bars
+ 
+-    public void ShowInfoBar(string message, string? actionText = null, Action? action = null, bool warning = false)
++    /// <summary>Shows a message above the page. Returns the bar so that the caller can close it when it no longer applies.</summary>
++    /// <param name="closeAfter">Closes the bar by itself after this time (for confirmations that need no action).</param>
++    public Border ShowInfoBar(string message, string? actionText = null, Action? action = null, bool warning = false, TimeSpan? closeAfter = null)
+     {
+ #if ARMCHRO_TESTHOOKS
+         Armchro.App.Testing.TestHooks.Record("infobar", message);
+@@ -505,6 +507,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+             BorderBrush = Dialogs.Brush(this, "LineBrush"),
+             BorderThickness = new Thickness(0, 0, 0, 1),
+             Background = Dialogs.Brush(this, warning ? "SurfaceAltBrush" : "AccentSoftBrush"),
++            Tag = message,
+         };
+         var dock = new DockPanel();
+         dock.Children.Add(new TextBlock
+@@ -532,13 +535,40 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+         close.Click += (_, _) => MessageBars.Children.Remove(bar);
+         right.Children.Add(close);
+         dock.Children.Add(right);
+-        dock.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
++        var text = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
++        dock.Children.Add(text);
+         bar.Child = dock;
+         MessageBars.Children.Add(bar);
++        A11y.Announce(text, (warning ? "Warning: " : string.Empty) + message); // screen readers say it without moving the focus
+         while (MessageBars.Children.Count > 3)
+         {
+             MessageBars.Children.RemoveAt(0);
+         }
++
++        if (closeAfter is { } delay)
++        {
++            var timer = new DispatcherTimer { Interval = delay };
++            timer.Tick += (_, _) =>
++            {
++                timer.Stop();
++                CloseInfoBar(bar);
++            };
++            timer.Start();
++        }
++
++        return bar;
++    }
++
++    /// <summary>Removes a bar shown by <see cref="ShowInfoBar"/> (nothing happens if the user already closed it).</summary>
++    public void CloseInfoBar(Border? bar)
++    {
++        if (bar is not null && MessageBars.Children.Contains(bar))
++        {
++            MessageBars.Children.Remove(bar);
++#if ARMCHRO_TESTHOOKS
++            Armchro.App.Testing.TestHooks.Record("infobar-closed", bar.Tag as string ?? string.Empty);
++#endif
++        }
+     }
+ 
+     // ------------------------------------------------------------------ session
+@@ -711,7 +741,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+         NetworkMonitor?.AddBlocked(tab, request);
+     }
+ 
+-    private void OnEnvironmentLost(object? sender, EventArgs e)
++    /// <summary>
++    /// The engine's browser process failed, taking every page of every window with it. All tabs (addresses,
++    /// titles, order, pins) stay; the visible page is reloaded, background tabs reload when opened. Text typed
++    /// into pages lived in the engine and cannot be recovered, which the message says.
++    /// </summary>
++    private void OnEnvironmentLost(object? sender, bool reloadVisiblePage)
+     {
+         Dispatcher.BeginInvoke(() =>
+         {
+@@ -728,19 +763,42 @@ public partial class MainWindow : Window, INotifyPropertyChanged
+                     DisposeWebView(tab);
+                     tab.Lifecycle = TabLifecycle.Unloaded;
+                     tab.IsLoading = false;
++                    tab.IsPlayingAudio = false;
+                 }
+             }
+ 
+             foreach (var orphan in _orphanWebViews.ToList())
+             {
+-                orphan.Dispose();
++                WebHost.Children.Remove(orphan);
++                try
++                {
++                    orphan.Dispose();
++                }
++                catch (Exception ex)
++                {
++                    Log.Debug("Orphan web view disposal failed: " + ex.Message);
++                }
+             }
+ 
+             _orphanWebViews.Clear();
+-            ShowInfoBar("The browser engine stopped unexpectedly and has been restarted. Background tabs reload when you open them.", warning: true);
+-            if (_activeTab is { } active)
++            if (reloadVisiblePage)
+             {
+-                _ = EnsureWebViewAsync(active);
++                ShowInfoBar("The browser engine stopped unexpectedly and was restarted. Your tabs were kept; background tabs reload when you open them. " +
++                            "Text typed into pages that had not been sent or saved could not be kept.", warning: true);
++                if (_activeTab is { } active)
++                {
++                    _ = EnsureWebViewAsync(active);
++                }
++            }
++            else
++            {
++                ShowInfoBar("The browser engine keeps stopping, so pages are not reloaded automatically. Your tabs were kept; use Reload to try again.", warning: true);
++                if (_activeTab is { } active)
++                {
++                    active.FailureReason = "The browser engine stopped several times in a row.";
++                    active.Lifecycle = TabLifecycle.Crashed;
++                    UpdateTabStatusPanel();
++                }
+             }
+         });
+     }
+diff --git a/src/Armchro.App/Windows/SecurityCenterWindow.cs b/src/Armchro.App/Windows/SecurityCenterWindow.cs
+index 05b00e4..2039400 100644
+--- a/src/Armchro.App/Windows/SecurityCenterWindow.cs
++++ b/src/Armchro.App/Windows/SecurityCenterWindow.cs
+@@ -338,7 +338,7 @@ public sealed class SecurityCenterWindow : Window
+         _context.Db.Permissions.Set(origin, kind, state);
+         if (Enum.TryParse<CoreWebView2PermissionKind>(kind, out var engineKind))
+         {
+-            var core = _owner.Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null);
++            var core = _owner.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null);
+             if (core != null)
+             {
+                 var engineState = state switch
+diff --git a/src/Armchro.App/Windows/SmallDialogs.cs b/src/Armchro.App/Windows/SmallDialogs.cs
+index 4e7b824..9e75baf 100644
+--- a/src/Armchro.App/Windows/SmallDialogs.cs
++++ b/src/Armchro.App/Windows/SmallDialogs.cs
+@@ -252,6 +252,7 @@ public sealed class ProfilePickerWindow : Window
+             Grid.SetColumn(label, 1);
+             grid.Children.Add(label);
+             var button = new Button { Content = grid, Style = (Style)Application.Current.FindResource("RowButton"), Padding = new Thickness(10, 8, 10, 8) };
++            System.Windows.Automation.AutomationProperties.SetName(button, "Open profile " + profile.Name);
+             var target = profile;
+             button.Click += (_, _) =>
+             {
+diff --git a/src/Armchro.App/Windows/ThemeEditorWindow.cs b/src/Armchro.App/Windows/ThemeEditorWindow.cs
+index 3ae19b5..4e14c79 100644
+--- a/src/Armchro.App/Windows/ThemeEditorWindow.cs
++++ b/src/Armchro.App/Windows/ThemeEditorWindow.cs
+@@ -210,7 +210,7 @@ public static class CookieManagerWindow
+ {
+     public static async void Show(Window owner, MainWindow browser)
+     {
+-        var core = browser.Tabs.Select(t => t.WebView?.CoreWebView2).FirstOrDefault(c => c != null);
++        var core = browser.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null);
+         if (core is null)
+         {
+             Dialogs.Info(owner, "Cookies", "Open a web page in this window first; the browser engine is needed to read cookies.");
+diff --git a/src/Armchro.Core/Profiles/ProfileManager.cs b/src/Armchro.Core/Profiles/ProfileManager.cs
+index 1d9d2e3..12e2e71 100644
+--- a/src/Armchro.Core/Profiles/ProfileManager.cs
++++ b/src/Armchro.Core/Profiles/ProfileManager.cs
+@@ -122,25 +122,38 @@ public sealed class ProfileManager
+     }
+ 
+     /// <summary>
+-    /// Deletes a profile's own data folder. The profile is first marked as pending deletion (so it can no
+-    /// longer be opened, and a crash in between still finishes the job at the next start); it is removed from
+-    /// the list only once every file is gone. The caller must have closed the profile's windows and database.
++    /// Records that a profile is being deleted, before anything is removed: from now on it cannot be opened, and
++    /// if Armchro is interrupted (crash, power loss) the deletion is finished at the next start instead of
++    /// leaving a half-deleted profile that can still be used.
+     /// </summary>
+-    /// <returns>Files or folders that could not be deleted (empty when the profile is completely gone).</returns>
+-    public IReadOnlyList<string> Delete(string id, int attempts = 10, int retryDelayMs = 300)
++    public void MarkForDeletion(string id)
+     {
+         var profile = _store.Profiles.FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException("Profile not found.");
+-        if (!profile.PendingDeletion && ActiveProfiles.Count <= 1)
++        if (profile.PendingDeletion)
+         {
+-            throw new InvalidOperationException("The last profile cannot be deleted.");
++            return;
+         }
+ 
+-        if (!profile.PendingDeletion)
++        if (ActiveProfiles.Count <= 1)
+         {
+-            profile.PendingDeletion = true;
+-            Save();
++            throw new InvalidOperationException("The last profile cannot be deleted.");
+         }
+ 
++        profile.PendingDeletion = true;
++        Save();
++    }
++
++    /// <summary>
++    /// Deletes a profile's own data folder. The profile is first marked as pending deletion (so it can no
++    /// longer be opened, and a crash in between still finishes the job at the next start); it is removed from
++    /// the list only once every file is gone. The caller must have closed the profile's windows and database.
++    /// Links inside the folder (junctions, symbolic links) are removed, never followed.
++    /// </summary>
++    /// <returns>Files or folders that could not be deleted (empty when the profile is completely gone).</returns>
++    public IReadOnlyList<string> Delete(string id, int attempts = 10, int retryDelayMs = 300)
++    {
++        MarkForDeletion(id);
++        var profile = _store.Profiles.First(p => p.Id == id);
+         var leftovers = DeleteFolder(DataDirectory(id), attempts, retryDelayMs);
+         if (leftovers.Count == 0)
+         {
+@@ -176,7 +189,12 @@ public sealed class ProfileManager
+         }
+     }
+ 
+-    private static List<string> DeleteFolder(string directory, int attempts, int retryDelayMs)
++    /// <summary>
++    /// Deletes <paramref name="directory"/> and everything in it. Junctions and symbolic links inside are removed
++    /// as links; what they point to (for example another profile's folder) is never touched. Retries while files
++    /// are in use; returns what is left.
++    /// </summary>
++    public static List<string> DeleteFolder(string directory, int attempts, int retryDelayMs)
+     {
+         for (var attempt = 1; ; attempt++)
+         {
+@@ -184,7 +202,7 @@ public sealed class ProfileManager
+             {
+                 if (Directory.Exists(directory))
+                 {
+-                    Directory.Delete(directory, recursive: true);
++                    DeleteTree(new DirectoryInfo(directory));
+                 }
+ 
+                 return new List<string>();
+@@ -194,9 +212,7 @@ public sealed class ProfileManager
+                 if (attempt >= attempts)
+                 {
+                     Log.Warn($"Could not delete {directory}: {ex.Message}");
+-                    return Directory.Exists(directory)
+-                        ? Directory.EnumerateFileSystemEntries(directory, "*", SearchOption.AllDirectories).Where(File.Exists).DefaultIfEmpty(directory).ToList()!
+-                        : new List<string>();
++                    return Directory.Exists(directory) ? Remaining(directory) : new List<string>();
+                 }
+ 
+                 Thread.Sleep(retryDelayMs);
+@@ -204,11 +220,80 @@ public sealed class ProfileManager
+         }
+     }
+ 
++    private static void DeleteTree(DirectoryInfo directory)
++    {
++        if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
++        {
++            directory.Delete(recursive: false); // removes the link itself, not its target
++            return;
++        }
++
++        Exception? firstError = null;
++        foreach (var entry in directory.EnumerateFileSystemInfos("*", AllEntries))
++        {
++            try
++            {
++                if (entry is DirectoryInfo sub)
++                {
++                    DeleteTree(sub);
++                }
++                else
++                {
++                    if (entry.Attributes.HasFlag(FileAttributes.ReadOnly))
++                    {
++                        entry.Attributes &= ~FileAttributes.ReadOnly;
++                    }
++
++                    entry.Delete();
++                }
++            }
++            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
++            {
++                firstError ??= ex; // keep going: delete everything that is not in use
++            }
++        }
++
++        if (firstError != null)
++        {
++            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(firstError);
++        }
++
++        directory.Delete(recursive: false);
++    }
++
++    private static readonly EnumerationOptions AllEntries = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
++
++    /// <summary>Files (and links) still present below <paramref name="directory"/>, without following links.</summary>
++    private static List<string> Remaining(string directory)
++    {
++        var result = new List<string>();
++        var pending = new Stack<string>();
++        pending.Push(directory);
++        while (pending.Count > 0)
++        {
++            var current = pending.Pop();
++            foreach (var entry in new DirectoryInfo(current).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }))
++            {
++                if (entry is DirectoryInfo sub && !sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
++                {
++                    pending.Push(sub.FullName);
++                }
++                else
++                {
++                    result.Add(entry.FullName);
++                }
++            }
++        }
++
++        return result.Count == 0 ? new List<string> { directory } : result;
++    }
++
+     public void Save()
+     {
+         JsonStore.Save(_storePath, _store);
+         Changed?.Invoke(this, EventArgs.Empty);
+     }
+ 
+-    private static bool IsSafeId(string id) => id.Length is > 0 and <= 40 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
++    /// <summary>Profile ids are short ASCII names; anything else (a path, "..") is never used to build a folder path.</summary>
++    public static bool IsSafeId(string? id) => id is not null &&id.Length is > 0 and <= 40 && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
+ }
+diff --git a/tools/build-release.ps1 b/tools/build-release.ps1
+index fad5a33..a923dae 100644
+--- a/tools/build-release.ps1
++++ b/tools/build-release.ps1
+@@ -26,9 +26,24 @@ if (-not $SkipTests) {
+     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
+ }
+ 
++# Build identifier: the version plus a hash of the exact sources it is built from (every file under src\ except
++# build output, the installer scripts, Directory.Build.props and the solution). The same sources always give the
++# same identifier; it is stamped into Armchro.exe (product version) and the release manifest.
++$sourceFiles = @(Get-ChildItem (Join-Path $root 'src') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) +
++               @(Get-ChildItem (Join-Path $root 'tools') -File -Filter *.ps1) +
++               @(Get-Item (Join-Path $root 'Directory.Build.props'), (Join-Path $root 'Armchro.slnx'))
++$sourceList = $sourceFiles | ForEach-Object {
++    $relative = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
++    '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $relative
++} | Sort-Object { $_.Substring(66) }
++$sha = [Security.Cryptography.SHA256]::Create()
++$sourceHash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($sourceList -join "`n"))) | ForEach-Object { $_.ToString('x2') })
++$buildId = "$version+src.$($sourceHash.Substring(0, 12))"
++Write-Host "Build identifier: $buildId ($($sourceList.Count) source files)"
++
+ $publishDir = Join-Path $root 'publish'
+ if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+-dotnet publish src/Armchro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmchroTestHooks=false
++dotnet publish src/Armchro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmchroTestHooks=false "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))"
+ if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+ 
+ # A release must never contain the end-to-end test automation channel.
+@@ -51,7 +66,35 @@ Copy-Item (Join-Path $root 'CHANGELOG.md') $stage
+ Copy-Item (Join-Path $root 'docs\INSTALL.md') $stage
+ Copy-Item (Join-Path $root 'docs\USER_GUIDE.md') $stage
+ 
+-# Checksums of every file in the package; install.ps1 refuses to install if any of them does not match.
++# Release manifest: what this package is, what it was built from and with, and its signature status as measured
++# here (not assumed). Written before SHA256SUMS.txt so the checksums cover it.
++$exePath = Join-Path $stage 'Armchro.exe'
++$signature = Get-AuthenticodeSignature -FilePath $exePath
++$webView2Sdk = ([xml](Get-Content (Join-Path $root 'src\Armchro.App\Armchro.App.csproj'))).Project.ItemGroup.PackageReference |
++    Where-Object { $_.Include -eq 'Microsoft.Web.WebView2' } | Select-Object -ExpandProperty Version -First 1
++$manifest = [ordered]@{
++    product               = 'Armchro'
++    version               = $version
++    buildId               = $buildId
++    builtUtc              = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
++    signed                = ($signature.Status -eq 'Valid')
++    signatureStatus       = [string]$signature.Status
++    signatureNotice       = if ($signature.Status -eq 'Valid') { "Signed by $($signature.SignerCertificate.Subject)" } else { 'UNSIGNED BUILD: Armchro.exe has no digital signature. Verify the SHA-256 checksums before installing; Windows SmartScreen may warn when it is first run.' }
++    exeProductVersion     = (Get-Item $exePath).VersionInfo.ProductVersion
++    runtime               = 'win-x64, self-contained .NET ' + (dotnet --version)
++    webView2Sdk           = $webView2Sdk
++    webView2Runtime       = 'not bundled: uses the installed Microsoft Edge WebView2 Runtime (Evergreen)'
++    testAutomationChannel = 'absent (checked by tools\verify-release.ps1)'
++    sourceTreeSha256      = $sourceHash
++    sourceFiles           = $sourceList.Count
++    files                 = @(Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object {
++        [ordered]@{ name = $_.Name; bytes = $_.Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
++    })
++}
++$manifestJson = $manifest | ConvertTo-Json -Depth 4
++[IO.File]::WriteAllText((Join-Path $stage 'RELEASE-MANIFEST.json'), $manifestJson, (New-Object Text.UTF8Encoding($false)))
++
++# Checksums of every file in the package; install.ps1 refuses to install if a file it installs does not match.
+ $sumLines = Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object {
+     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
+ }
+@@ -61,9 +104,16 @@ $zip = Join-Path $dist "Armchro-$version-win-x64.zip"
+ if (Test-Path $zip) { Remove-Item $zip -Force }
+ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+ 
+-$exe = Get-Item (Join-Path $stage 'Armchro.exe')
++$exe = Get-Item $exePath
+ $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+ "{0}  {1}" -f $hash, (Split-Path $zip -Leaf) | Set-Content (Join-Path $dist "Armchro-$version-win-x64.zip.sha256") -Encoding ascii
+-Write-Host ("Armchro.exe: {0:N1} MB" -f ($exe.Length / 1MB))
++
++# The manifest next to the zip also records the zip's own checksum (which cannot be inside the zip).
++$outer = [ordered]@{ zip = (Split-Path $zip -Leaf); zipBytes = (Get-Item $zip).Length; zipSha256 = $hash; package = $manifest }
++[IO.File]::WriteAllText((Join-Path $dist "Armchro-$version-win-x64.release.json"), ($outer | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
++
++Write-Host ("Armchro.exe: {0:N1} MB, signature: {1}" -f ($exe.Length / 1MB), $signature.Status)
++Write-Host ("Build ID:    {0}" -f $buildId)
+ Write-Host ("Package:     {0}" -f $zip)
+ Write-Host ("SHA-256:     {0}" -f $hash)
++if ($signature.Status -ne 'Valid') { Write-Host 'UNSIGNED BUILD: say so wherever this package is published.' -ForegroundColor Yellow }
+diff --git a/tools/install.ps1 b/tools/install.ps1
+index 92a84a1..3c4d892 100644
+--- a/tools/install.ps1
++++ b/tools/install.ps1
+@@ -1,9 +1,9 @@
+-<#
++﻿<#
+ .SYNOPSIS
+     Installs or updates Armchro for the current Windows user (no administrator rights needed).
+ .DESCRIPTION
+     Before anything is changed:
+-      * every file of the package is checked against SHA256SUMS.txt (a damaged or modified package is refused);
++      * the files it installs (Armchro.exe, install.ps1, uninstall.ps1) are checked against SHA256SUMS.txt (a damaged or modified package is refused; SHA256SUMS.txt also lists the documents);
+       * the digital signature of Armchro.exe is checked: a broken signature is refused, an unsigned build is
+         reported (verify the package's SHA-256 against the release page in that case), and an update may not
+         replace a signed installation with an unsigned or differently signed one;
+@@ -11,6 +11,8 @@
+     The new version is copied next to the old one, verified, and swapped in; the previous version is kept as
+     Armchro.previous.exe so that -Rollback can restore it. If any step fails, the previous version is restored.
+     Browsing data lives separately in %LOCALAPPDATA%\Armchro and is never touched.
++    Last, it checks that the browser engine (Microsoft Edge WebView2 Runtime) is really present, its program files
++    and not only its registry entry, and says clearly if Armchro cannot start yet.
+ .EXAMPLE
+     powershell -ExecutionPolicy Bypass -File install.ps1
+ .EXAMPLE
+@@ -29,7 +31,13 @@ param(
+     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Armchro'),
+     [string]$ShortcutsDir = [Environment]::GetFolderPath('Programs'),
+     [string]$DesktopDir = [Environment]::GetFolderPath('Desktop'),
+-    [string]$RegistryRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
++    [string]$RegistryRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion',
++    # Where Windows records the browser engine (overridable for testing).
++    [string[]]$RuntimeRegistryKeys = @(
++        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
++        'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
++        'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
++    )
+ )
+ 
+ $ErrorActionPreference = 'Stop'
+@@ -128,7 +136,7 @@ foreach ($name in 'Armchro.exe', 'install.ps1', 'uninstall.ps1') {
+     $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+     if ($actual -ne $expected[$name]) { Fail "$name does not match SHA256SUMS.txt: the package is damaged or was modified. Nothing was installed." }
+ }
+-Write-Host 'Package integrity: all files match SHA256SUMS.txt.'
++Write-Host 'Package integrity: Armchro.exe, install.ps1 and uninstall.ps1 match SHA256SUMS.txt.'
+ 
+ # ----------------------------------------------------------------- signature
+ $newSigner = Get-Signer $source
+@@ -213,17 +221,39 @@ if ($DesktopShortcut) { New-Shortcut (Join-Path $DesktopDir 'Armchro.lnk') '' 'A
+ Set-Registration $newVersion.ToString()
+ Write-Record $newVersion.ToString() $expected['Armchro.exe'] $newSigner
+ 
+-# The browser engine (Microsoft Edge WebView2 Runtime) is part of Windows 11 and comes with Edge on Windows 10.
+-$runtimeKeys = @(
+-    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+-    'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+-    'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+-)
+-$runtime = $runtimeKeys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' } | Select-Object -First 1
+-if (-not $runtime) {
+-    Write-Warning 'The Microsoft Edge WebView2 Runtime was not found. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ before starting Armchro.'
+-}
+-
+ Write-Host "Armchro $newVersion installed to $InstallDir" -ForegroundColor Green
+ if ($hadPrevious) { Write-Host 'The previous version is kept; run install.ps1 -Rollback to return to it.' }
++
++# The browser engine (Microsoft Edge WebView2 Runtime) is part of Windows 11 and usually comes with Edge on
++# Windows 10. A registry entry alone does not prove it is there: Windows Sandbox (measured) and a damaged
++# installation list a version whose program files are missing, and Armchro cannot start with that.
++function Get-WebView2Runtime {
++    $listed = $null
++    foreach ($key in $RuntimeRegistryKeys) {
++        $entry = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
++        if (-not $entry -or -not $entry.pv -or $entry.pv -eq '0.0.0.0') { continue }
++        $bases = @($entry.location,
++            "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application",
++            "$env:ProgramFiles\Microsoft\EdgeWebView\Application",
++            "$env:LOCALAPPDATA\Microsoft\EdgeWebView\Application") | Where-Object { $_ }
++        foreach ($base in $bases) {
++            if (Test-Path -LiteralPath (Join-Path $base "$($entry.pv)\msedgewebview2.exe")) {
++                return [pscustomobject]@{ Version = $entry.pv; Listed = $entry.pv }
++            }
++        }
++        if (-not $listed) { $listed = $entry.pv }
++    }
++    [pscustomobject]@{ Version = $null; Listed = $listed }
++}
++
++# Last, so that it is what the user reads: the installation itself succeeded either way (exit code 0).
++$runtime = Get-WebView2Runtime
++if ($runtime.Version) {
++    Write-Host "Browser engine: Microsoft Edge WebView2 Runtime $($runtime.Version)."
++} else {
++    $why = if ($runtime.Listed) { "Windows lists version $($runtime.Listed), but its files are missing" } else { 'it is not installed on this PC' }
++    Write-Warning ("Armchro cannot start yet. It needs the Microsoft Edge WebView2 Runtime, and $why. Install the Evergreen " +
++        'Runtime from Microsoft (https://developer.microsoft.com/microsoft-edge/webview2/), then start Armchro. Until then, ' +
++        "starting Armchro only shows a message that offers Microsoft's download page.")
++}
+ exit 0
+diff --git a/tools/sandbox/clean-install-test.ps1 b/tools/sandbox/clean-install-test.ps1
+new file mode 100644
+index 0000000..59ccc41
+--- /dev/null
++++ b/tools/sandbox/clean-install-test.ps1
+@@ -0,0 +1,207 @@
++﻿<#
++.SYNOPSIS
++    Clean-Windows installation test. Runs INSIDE Windows Sandbox (started by tools\sandbox-test.ps1).
++.DESCRIPTION
++    Windows Sandbox is a fresh, throw-away copy of Windows: no .NET SDK, no developer tools, nothing from earlier
++    Armchro runs. This script installs the release package exactly as a user would, starts Armchro, lets it load a
++    page and download its filter lists, closes it, starts it again (session restore), and uninstalls it.
++    Everything it observes is written to the mapped results folder; nothing is changed on the host PC.
++
++    The WebView2 Runtime is NOT installed by this script unless the host created install-webview2.txt in the
++    package folder (tools\sandbox-test.ps1 -InstallWebView2). Without it, the test records what a user without the
++    runtime sees.
++#>
++$ErrorActionPreference = 'Continue'
++$desktop = Join-Path $env:USERPROFILE 'Desktop'
++$in = Join-Path $desktop 'ArmchroPackage'
++$out = Join-Path $desktop 'ArmchroResults'
++$summary = [ordered]@{ started = (Get-Date).ToString('o') }
++function Note([string]$text) { $line = '{0:HH:mm:ss} {1}' -f (Get-Date), $text; Add-Content -Path (Join-Path $out 'log.txt') -Value $line; Write-Host $line }
++function Shot([string]$name) {
++    try {
++        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
++        $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
++        $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
++        $g = [System.Drawing.Graphics]::FromImage($bmp)
++        $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
++        $bmp.Save((Join-Path $out "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
++        $g.Dispose(); $bmp.Dispose()
++    } catch { Note "screenshot $name failed: $($_.Exception.Message)" }
++}
++function WebView2Version {
++    # A runtime counts only if its files exist: Windows Sandbox inherits the host's registry entry for the runtime
++    # (measured: version 141 listed) without the program files, and so may a damaged installation.
++    foreach ($key in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
++                     'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') {
++        $pv = (Get-ItemProperty -Path $key -Name pv -ErrorAction SilentlyContinue).pv
++        if (-not $pv -or $pv -eq '0.0.0.0') { continue }
++        foreach ($base in "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application", "$env:LOCALAPPDATA\Microsoft\EdgeWebView\Application") {
++            if (Test-Path (Join-Path $base "$pv\msedgewebview2.exe")) { return $pv }
++        }
++        $script:registryOnlyRuntime = $pv
++    }
++    return $null
++}
++Add-Type -TypeDefinition @"
++using System;
++using System.Runtime.InteropServices;
++using System.Text;
++public static class ArmchroDialogs {
++    delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
++    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
++    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
++    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int pid);
++    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder s, int max);
++    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int max);
++    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
++    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
++    static IntPtr Find(int pid) {
++        IntPtr found = IntPtr.Zero;
++        EnumWindows((h, _) => {
++            int owner; GetWindowThreadProcessId(h, out owner);
++            var cls = new StringBuilder(64); GetClassName(h, cls, 64);
++            if (owner == pid && IsWindowVisible(h) && cls.ToString() == "#32770") { found = h; return false; }
++            return true;
++        }, IntPtr.Zero);
++        return found;
++    }
++    // The text of a standard message box shown by the process ("" if none).
++    public static string Text(int pid) {
++        IntPtr dialog = Find(pid);
++        if (dialog == IntPtr.Zero) return "";
++        var text = new StringBuilder();
++        EnumChildWindows(dialog, (c, _) => {
++            var cls = new StringBuilder(64); GetClassName(c, cls, 64);
++            if (cls.ToString() == "Static") { var s = new StringBuilder(2048); GetWindowText(c, s, 2048); if (s.Length > 0) text.Append(s).Append(' '); }
++            return true;
++        }, IntPtr.Zero);
++        return text.ToString().Trim();
++    }
++    // Presses the dialog's "No" button (IDNO = 7).
++    public static bool AnswerNo(int pid) {
++        IntPtr dialog = Find(pid);
++        if (dialog == IntPtr.Zero) return false;
++        SendMessage(dialog, 0x0111, (IntPtr)7, IntPtr.Zero);
++        return true;
++    }
++}
++"@
++function DialogText([int]$processId) { return [ArmchroDialogs]::Text($processId) }
++function AnswerNo([int]$processId) { [void][ArmchroDialogs]::AnswerNo($processId) }
++function RunArmchro([string]$exe, [string]$label, [string[]]$arguments, [int]$settleSeconds) {
++    $result = [ordered]@{}
++    $sw = [Diagnostics.Stopwatch]::StartNew()
++    if ($arguments -and $arguments.Count -gt 0) { $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru }
++    else { $p = Start-Process -FilePath $exe -PassThru }
++    if (-not $p) { $result.notStarted = $true; Note "${label}: Armchro could not be started"; return $result }
++    $null = $p.Handle # keep the handle, otherwise Windows PowerShell cannot read the exit code later
++    $title = ''
++    $dialog = ''
++    while ($sw.Elapsed.TotalSeconds -lt 60) {
++        $p.Refresh()
++        if ($p.HasExited) { break }
++        $dialog = DialogText $p.Id
++        if ($dialog) { break }
++        if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ne 'Armchro' -and $p.MainWindowTitle) { $title = $p.MainWindowTitle; break }
++        Start-Sleep -Milliseconds 500
++    }
++    $result.windowAfterSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
++    $result.firstTitle = $title
++    if ($p.HasExited) { $result.exitedEarly = $true; $result.exitCode = $p.ExitCode; Note "${label}: exited early with code $($p.ExitCode)"; return $result }
++    if (-not $dialog) {
++        Start-Sleep -Seconds $settleSeconds
++        $dialog = DialogText $p.Id
++    }
++    if ($dialog) {
++        $result.messageBox = $dialog
++        Note "${label}: message box after $($result.windowAfterSeconds) s: $dialog"
++        Shot "$label-message"
++        # Answer "No" (do not open the download page), the way a user who just wants to close it would.
++        AnswerNo $p.Id
++        if (-not $p.WaitForExit(15000)) { Stop-Process -Id $p.Id -Force; $result.killed = $true }
++        else { $result.exitCode = $p.ExitCode }
++        Note "${label}: after answering No: exit code $($result.exitCode)$(if ($result.killed) { ' (had to be ended)' })"
++        return $result
++    }
++    $p.Refresh()
++    $result.titleAfterSettle = $p.MainWindowTitle
++    Shot $label
++    $p.CloseMainWindow() | Out-Null
++    if ($p.WaitForExit(30000)) { $result.exitCode = $p.ExitCode } else { Stop-Process -Id $p.Id -Force; $result.killed = $true }
++    Note "${label}: window after $($result.windowAfterSeconds) s, title '$($result.titleAfterSettle)', exit code $($result.exitCode)$(if ($result.killed) { ' (had to be ended)' })"
++    return $result
++}
++New-Item -ItemType Directory -Force $out | Out-Null
++Start-Sleep -Seconds 8 # let the sandbox desktop finish starting
++Note 'Clean-install test started'
++$os = Get-CimInstance Win32_OperatingSystem
++$summary.windows = "$($os.Caption) $($os.Version) build $($os.BuildNumber)"
++$summary.dotnetOnPath = [bool](Get-Command dotnet -ErrorAction SilentlyContinue)
++$summary.edgeInstalled = Test-Path "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
++$summary.webView2Before = WebView2Version
++$summary.webView2RegistryOnly = $script:registryOnlyRuntime
++Note "Windows: $($summary.windows); dotnet on PATH: $($summary.dotnetOnPath); Edge: $($summary.edgeInstalled); WebView2 Runtime: $(if ($summary.webView2Before) { $summary.webView2Before } elseif ($summary.webView2RegistryOnly) { 'not installed (registry lists ' + $summary.webView2RegistryOnly + ', files missing)' } else { 'not installed' })"
++
++# 1. Unpack and install, as a user would.
++$zip = Get-ChildItem $in -Filter 'Armchro-*-win-x64.zip' | Select-Object -First 1
++$pkg = Join-Path $env:TEMP 'armchro-package'
++Expand-Archive -LiteralPath $zip.FullName -DestinationPath $pkg -Force
++$summary.package = $zip.Name
++$summary.packageSha256 = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
++$installOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $pkg 'install.ps1') 2>&1 | Out-String
++$summary.installExitCode = $LASTEXITCODE
++Set-Content -Path (Join-Path $out 'install-output.txt') -Value $installOutput
++$flatInstall = $installOutput -replace '\s+', ' ' # undo console line wrapping
++$summary.installSaysCannotStart = $flatInstall -match 'Armchro cannot start yet'
++$summary.installReportsRuntime = if ($flatInstall -match 'Browser engine: Microsoft Edge WebView2 Runtime ([\d.]+\d)') { $Matches[1] } else { $null }
++Note "install.ps1 exit code $($summary.installExitCode); says Armchro cannot start yet: $($summary.installSaysCannotStart); reports runtime: $($summary.installReportsRuntime)"
++$exe = Join-Path $env:LOCALAPPDATA 'Programs\Armchro\Armchro.exe'
++$summary.installedExe = Test-Path $exe
++$summary.startMenuShortcut = Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armchro.lnk')
++
++# 2. Optional: install the WebView2 Runtime (only when the host asked for it).
++if ((-not $summary.webView2Before) -and (Test-Path (Join-Path $in 'install-webview2.txt'))) {
++    $boot = Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe'
++    Note 'Downloading the WebView2 Runtime bootstrapper from Microsoft (requested by the host)'
++    try {
++        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
++        Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $boot -UseBasicParsing
++        $sig = Get-AuthenticodeSignature $boot
++        Note "bootstrapper signature: $($sig.Status), $($sig.SignerCertificate.Subject)"
++        if ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -like '*Microsoft*') {
++            Start-Process -FilePath $boot -ArgumentList '/silent', '/install' -Wait
++        }
++    } catch { Note "WebView2 Runtime install failed: $($_.Exception.Message)" }
++    $summary.webView2Installed = WebView2Version
++    Note "WebView2 Runtime after install: $($summary.webView2Installed)"
++}
++
++# 3. First start, second start (session restore).
++if ($summary.installedExe) {
++    $summary.firstStart = RunArmchro $exe 'first-start' @('https://example.com/') 60
++    $summary.secondStart = RunArmchro $exe 'second-start' @() 15
++}
++$logs = Join-Path $env:LOCALAPPDATA 'Armchro\Logs'
++if (Test-Path $logs) { Copy-Item (Join-Path $logs '*.log') $out -ErrorAction SilentlyContinue }
++$logText = if (Test-Path $logs) { (Get-ChildItem $logs -Filter *.log | ForEach-Object { Get-Content $_.FullName }) -join "`n" } else { '' }
++$summary.logErrors = @($logText -split "`n" | Where-Object { $_ -match '\[ERROR\]' }).Count
++$summary.filterEngineLines = @($logText -split "`n" | Where-Object { $_ -match 'Filter engine built' } | ForEach-Object { $_.Substring([Math]::Min(24, $_.Length)) })
++$summary.testChannelInLog = $logText -match 'TEST BUILD'
++# The first-run notice is replaced once the lists are active (its replacement closes by itself after 8 s).
++$summary.firstDownloadLines = @($logText -split "`n" | Where-Object { $_ -match 'First download finished|could not be updated|All filter lists are active' } | ForEach-Object { $_.Substring([Math]::Min(24, $_.Length)) })
++
++# 4. Uninstall, removing user data, and check what is left.
++$uninstallOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:LOCALAPPDATA 'Programs\Armchro\uninstall.ps1') -RemoveUserData 2>&1 | Out-String
++$summary.uninstallExitCode = $LASTEXITCODE
++Set-Content -Path (Join-Path $out 'uninstall-output.txt') -Value $uninstallOutput
++Start-Sleep -Seconds 3
++$summary.leftAfterUninstall = @(
++    (Join-Path $env:LOCALAPPDATA 'Programs\Armchro'), (Join-Path $env:LOCALAPPDATA 'Armchro'),
++    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armchro.lnk')) | Where-Object { Test-Path $_ }
++$summary.uninstallRegistryLeft = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ArmchroBrowser'
++Note "uninstall.ps1 exit code $($summary.uninstallExitCode); left behind: $(@($summary.leftAfterUninstall | Where-Object { $_ }).Count) item(s)"
++
++$summary.finished = (Get-Date).ToString('o')
++$summary | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $out 'summary.json') -Encoding UTF8
++Set-Content -Path (Join-Path $out 'done.txt') -Value 'done'
++Note 'Clean-install test finished'
+diff --git a/tools/sandbox-test.ps1 b/tools/sandbox-test.ps1
+new file mode 100644
+index 0000000..55d74dc
+--- /dev/null
++++ b/tools/sandbox-test.ps1
+@@ -0,0 +1,90 @@
++﻿<#
++.SYNOPSIS
++    Runs the clean-Windows installation test of a release package in Windows Sandbox.
++.DESCRIPTION
++    Windows Sandbox (Windows 10/11 Pro or Enterprise, optional feature "Containers-DisposableClientVM") starts a
++    fresh, throw-away Windows. The package and tools\sandbox\clean-install-test.ps1 are mapped into it read-only;
++    the test installs Armchro as a user would, starts it twice, uninstalls it, and writes its findings to a mapped
++    results folder on this PC (dist\sandbox-results\<time>). Closing the sandbox discards everything inside it.
++
++    -InstallWebView2 lets the test download Microsoft's WebView2 Runtime bootstrapper inside the sandbox (only
++    used when the sandbox has no runtime). Without it the test records what a user without the runtime sees.
++.EXAMPLE
++    powershell -ExecutionPolicy Bypass -File tools\sandbox-test.ps1
++#>
++[CmdletBinding()]
++param(
++    [string]$Package,
++    [switch]$InstallWebView2,
++    [int]$TimeoutMinutes = 15,
++    [switch]$KeepSandboxOpen
++)
++
++$ErrorActionPreference = 'Stop'
++$root = Split-Path -Parent $PSScriptRoot
++$sandboxExe = Join-Path $env:windir 'System32\WindowsSandbox.exe'
++if (-not (Test-Path $sandboxExe)) {
++    throw 'Windows Sandbox is not available. Enable the optional feature "Windows Sandbox" (administrator) and restart Windows.'
++}
++if (Get-Process WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContinue) {
++    throw 'Windows Sandbox is already running (only one sandbox can run at a time). Close it first.'
++}
++
++if (-not $Package) {
++    [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
++    $version = $props.Project.PropertyGroup.Version | Select-Object -First 1
++    $Package = Join-Path $root "dist\Armchro-$version-win-x64.zip"
++}
++$Package = (Resolve-Path $Package).Path
++$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
++$work = Join-Path $root "dist\sandbox-results\$stamp"
++$packageDir = Join-Path $work 'ArmchroPackage'   # mapped read-only
++$resultsDir = Join-Path $work 'ArmchroResults'   # mapped writable
++New-Item -ItemType Directory -Force $packageDir, $resultsDir | Out-Null
++Copy-Item $Package $packageDir
++Copy-Item (Join-Path $PSScriptRoot 'sandbox\clean-install-test.ps1') $packageDir
++if ($InstallWebView2) { Set-Content (Join-Path $packageDir 'install-webview2.txt') 'requested by sandbox-test.ps1 -InstallWebView2' }
++
++# Mapped folders appear on the sandbox user's desktop under their own names.
++$escape = { param($s) [Security.SecurityElement]::Escape($s) }
++$wsb = @"
++<Configuration>
++  <Networking>Enable</Networking>
++  <MemoryInMB>4096</MemoryInMB>
++  <MappedFolders>
++    <MappedFolder>
++      <HostFolder>$(& $escape $packageDir)</HostFolder>
++      <ReadOnly>true</ReadOnly>
++    </MappedFolder>
++    <MappedFolder>
++      <HostFolder>$(& $escape $resultsDir)</HostFolder>
++      <ReadOnly>false</ReadOnly>
++    </MappedFolder>
++  </MappedFolders>
++  <LogonCommand>
++    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\ArmchroPackage\clean-install-test.ps1</Command>
++  </LogonCommand>
++</Configuration>
++"@
++$wsbPath = Join-Path $work 'armchro-clean-test.wsb'
++[IO.File]::WriteAllText($wsbPath, $wsb, (New-Object Text.UTF8Encoding($false)))
++
++Write-Host "Package:  $Package"
++Write-Host "SHA-256:  $((Get-FileHash $Package -Algorithm SHA256).Hash)"
++Write-Host "Results:  $resultsDir"
++Write-Host 'Starting Windows Sandbox (the test runs by itself; please do not use the sandbox window meanwhile)...'
++Start-Process $wsbPath
++
++$deadline = (Get-Date).AddMinutes($TimeoutMinutes)
++while (-not (Test-Path (Join-Path $resultsDir 'done.txt'))) {
++    if ((Get-Date) -gt $deadline) { Write-Warning "No result after $TimeoutMinutes minutes. Look at $resultsDir\log.txt and the sandbox window."; exit 1 }
++    Start-Sleep -Seconds 5
++}
++
++Get-Content (Join-Path $resultsDir 'log.txt')
++Write-Host ''
++Get-Content (Join-Path $resultsDir 'summary.json')
++if (-not $KeepSandboxOpen) {
++    Get-Process WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
++    Write-Host 'Sandbox closed (everything inside it was discarded).'
++}

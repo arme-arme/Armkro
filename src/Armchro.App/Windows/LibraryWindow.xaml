@@ -1,0 +1,112 @@
+<Window x:Class="Armchro.App.Windows.LibraryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:Armchro.App.Services"
+        Style="{StaticResource ThemedWindow}" Title="Library - Armchro" Width="980" Height="680" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <DataTemplate x:Key="LinkTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="13" HorizontalAlignment="Left" Foreground="{DynamicResource TextMutedBrush}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis" Style="{StaticResource Muted}" TextWrapping="NoWrap" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="DownloadRowTemplate" DataType="{x:Type s:DownloadItem}">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Source, Mode=OneWay}" /> <Run Text="·" /> <Run Text="{Binding StatusText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding Record.Danger}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding IsDangerous, Converter={StaticResource BoolToVisibility}}" />
+                    <ProgressBar Margin="0,4,0,0" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                 Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button Content="Review" Tag="review" Click="DownloadAction_Click" Margin="0,0,6,0" ToolTip="Keep or delete it in the download panel (Microsoft Defender SmartScreen)" Visibility="{Binding CanReview, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Pause" Tag="pause" Click="DownloadAction_Click" Margin="0,0,6,0" Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Resume" Tag="resume" Click="DownloadAction_Click" Margin="0,0,6,0" Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Cancel" Tag="cancel" Click="DownloadAction_Click" Margin="0,0,6,0" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Open" Tag="open" Click="DownloadAction_Click" Margin="0,0,6,0" Visibility="{Binding CanOpen, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Show in folder" Tag="folder" Click="DownloadAction_Click" Margin="0,0,6,0" Visibility="{Binding CanShowInFolder, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Remove" Tag="remove" Click="DownloadAction_Click" Visibility="{Binding IsActive, Converter={StaticResource InverseBoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <TabControl x:Name="Tabs" Margin="0,6,0,0">
+        <TabItem x:Name="BookmarksTab" Header="Bookmarks">
+            <Grid Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <WrapPanel Grid.ColumnSpan="2" Margin="0,0,0,12">
+                    <TextBox x:Name="BookmarkSearch" Width="240" Margin="0,0,10,6" TextChanged="BookmarkSearch_TextChanged" ToolTip="Search bookmarks" />
+                    <Button Content="Add bookmark" Click="AddBookmark_Click" Margin="0,0,6,6" />
+                    <Button Content="Add folder" Click="AddFolder_Click" Margin="0,0,6,6" />
+                    <Button Content="Edit" Click="EditBookmark_Click" Margin="0,0,6,6" />
+                    <Button Content="Delete" Click="DeleteBookmark_Click" Margin="0,0,6,6" />
+                    <Button Content="Move up" Click="MoveUp_Click" Margin="0,0,6,6" />
+                    <Button Content="Move down" Click="MoveDown_Click" Margin="0,0,16,6" />
+                    <Button Content="Import…" Click="ImportBookmarks_Click" Margin="0,0,6,6" />
+                    <Button Content="Export…" Click="ExportBookmarks_Click" Margin="0,0,6,6" />
+                </WrapPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="6" Margin="0,0,12,0">
+                    <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" />
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Padding="6">
+                    <ListBox x:Name="BookmarkList" ItemTemplate="{StaticResource LinkTemplate}" SelectionMode="Extended"
+                             MouseDoubleClick="BookmarkList_MouseDoubleClick" KeyDown="BookmarkList_KeyDown" />
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <TabItem x:Name="HistoryTab" Header="History">
+            <DockPanel Margin="16">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBox x:Name="HistorySearch" Width="320" Margin="0,0,10,6" TextChanged="HistorySearch_TextChanged" ToolTip="Search history" />
+                    <Button Content="Delete selected" Click="DeleteHistory_Click" Margin="0,0,6,6" />
+                    <Button Content="Clear browsing data…" Click="ClearData_Click" Margin="0,0,6,6" />
+                    <TextBlock x:Name="HistoryCount" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,6" />
+                </WrapPanel>
+                <Border Style="{StaticResource Card}" Padding="6">
+                    <ListBox x:Name="HistoryList" ItemTemplate="{StaticResource LinkTemplate}" SelectionMode="Extended"
+                             MouseDoubleClick="HistoryList_MouseDoubleClick" KeyDown="HistoryList_KeyDown" />
+                </Border>
+            </DockPanel>
+        </TabItem>
+
+        <TabItem x:Name="DownloadsTab" Header="Downloads">
+            <DockPanel Margin="16">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button Content="Open downloads folder" Click="OpenFolder_Click" Margin="0,0,6,6" />
+                    <Button Content="Clear finished from list" Click="ClearDownloads_Click" Margin="0,0,6,6" />
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,6"
+                               Text="Finished downloads are scanned with Microsoft Defender when it is available." />
+                </WrapPanel>
+                <Border Style="{StaticResource Card}" Padding="6">
+                    <ListBox x:Name="DownloadList" ItemTemplate="{StaticResource DownloadRowTemplate}" />
+                </Border>
+            </DockPanel>
+        </TabItem>
+    </TabControl>
+</Window>

@@ -1,0 +1,354 @@
+<Window x:Class="Armchro.App.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i="clr-namespace:Armchro.App.Infrastructure"
+        xmlns:st="clr-namespace:Armchro.Core.Settings;assembly=Armchro.Core"
+        Style="{StaticResource ThemedWindow}" Title="Settings - Armchro" Width="1000" Height="760" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Margin" Value="32,24,32,32" />
+            <Setter Property="MaxWidth" Value="760" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,12,0,4" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="{DynamicResource UiFontSizeTitle}" FontWeight="SemiBold" Margin="18,18,18,12" />
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="12,0,12,10" TextChanged="SearchBox_TextChanged" ToolTip="Search settings" />
+                <ListBox x:Name="Nav" Margin="8,0" SelectionChanged="Nav_SelectionChanged">
+                    <ListBoxItem Tag="general">General</ListBoxItem>
+                    <ListBoxItem Tag="search">Search engine</ListBoxItem>
+                    <ListBoxItem Tag="appearance">Appearance</ListBoxItem>
+                    <ListBoxItem Tag="newtab">New tab page</ListBoxItem>
+                    <ListBoxItem Tag="privacy">Privacy and blocking</ListBoxItem>
+                    <ListBoxItem Tag="security">Security</ListBoxItem>
+                    <ListBoxItem Tag="performance">Performance and system</ListBoxItem>
+                    <ListBoxItem Tag="downloads">Downloads</ListBoxItem>
+                    <ListBoxItem Tag="profiles">Profiles</ListBoxItem>
+                    <ListBoxItem Tag="backup">Backup and restore</ListBoxItem>
+                    <ListBoxItem Tag="about">About Armchro</ListBoxItem>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <!-- General -->
+                <StackPanel x:Name="GeneralSection" Style="{StaticResource Section}" Tag="general startup homepage new tab history close">
+                    <TextBlock Text="General" Style="{StaticResource Heading}" />
+                    <TextBlock Text="On startup" Style="{StaticResource Label}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding General.StartupBehavior}" Width="360" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="Continue where you left off" Tag="{x:Static st:StartupBehavior.RestoreSession}" />
+                        <ComboBoxItem Content="Open the homepage" Tag="{x:Static st:StartupBehavior.OpenHomepage}" />
+                        <ComboBoxItem Content="Open a new tab" Tag="{x:Static st:StartupBehavior.OpenNewTab}" />
+                    </ComboBox>
+                    <TextBlock Text="Homepage" Style="{StaticResource Label}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="HomepageBox" Width="420" Text="{Binding General.HomepageUrl, Mode=OneWay}" LostKeyboardFocus="HomepageBox_LostKeyboardFocus" />
+                        <Button Content="Use Google" Margin="8,0,0,0" Click="UseGoogleHome_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="HomepageError" Foreground="{DynamicResource DangerBrush}" Visibility="Collapsed" Margin="0,4,0,0" />
+                    <TextBlock Text="New tabs open" Style="{StaticResource Label}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding General.NewTabBehavior}" Width="360" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="Armchro new tab page" Tag="{x:Static st:NewTabBehavior.NewTabPage}" />
+                        <ComboBoxItem Content="The homepage" Tag="{x:Static st:NewTabBehavior.Homepage}" />
+                        <ComboBoxItem Content="A blank page" Tag="{x:Static st:NewTabBehavior.Blank}" />
+                    </ComboBox>
+                    <TextBlock Text="History" Style="{StaticResource Label}" />
+                    <CheckBox Content="Save browsing history" IsChecked="{i:SettingBinding General.RecordHistory}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Private windows never save history. History stays on this PC and is never uploaded." />
+                    <CheckBox Content="Ask before closing a window with several tabs (when tabs are not restored on startup)" IsChecked="{i:SettingBinding General.ConfirmCloseMultipleTabs}" />
+                </StackPanel>
+
+                <!-- Search -->
+                <StackPanel x:Name="SearchSection" Style="{StaticResource Section}" Tag="search engine google bing duckduckgo suggestions">
+                    <TextBlock Text="Search engine" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Search engine used in the address bar" Style="{StaticResource Label}" />
+                    <ComboBox x:Name="EngineBox" Width="360" HorizontalAlignment="Left" DisplayMemberPath="Name" SelectedValuePath="Id"
+                              SelectedValue="{i:SettingBinding Search.EngineId}" />
+                    <CheckBox Content="Show search suggestions while typing" IsChecked="{i:SettingBinding Search.RemoteSuggestions}" Margin="0,14,0,0" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Off by default: when on, what you type in the address bar is sent to the search engine to get suggestions. Suggestions from your own history and bookmarks always work locally." />
+                    <TextBlock Text="Custom search engines" Style="{StaticResource Label}" />
+                    <ListBox x:Name="CustomEnginesList" MaxHeight="180" DisplayMemberPath="Name" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBox x:Name="CustomEngineName" Width="160" ToolTip="Name" />
+                        <TextBox x:Name="CustomEngineUrl" Width="320" Margin="8,0" ToolTip="URL with %s in place of the search terms" />
+                        <Button Content="Add" Click="AddEngine_Click" />
+                        <Button Content="Remove selected" Click="RemoveEngine_Click" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="Example: https://search.example.com/?q=%s" />
+                </StackPanel>
+
+                <!-- Appearance -->
+                <StackPanel x:Name="AppearanceSection" Style="{StaticResource Section}" Tag="appearance theme dark light color accent font tabs sidebar toolbar density rounded square neon glow transparent see-through invisible gradient">
+                    <TextBlock Text="Appearance" Style="{StaticResource Heading}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Changes apply immediately to all windows of this profile." />
+                    <TextBlock Text="Theme" Style="{StaticResource Label}" />
+                    <WrapPanel x:Name="ThemeCards" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Create custom theme…" Click="CreateTheme_Click" Margin="0,0,8,8" Style="{StaticResource AccentButton}" />
+                        <Button Content="Edit theme…" Click="EditTheme_Click" Margin="0,0,8,8" />
+                        <Button Content="Delete custom theme" Click="DeleteTheme_Click" Margin="0,0,8,8" />
+                        <Button Content="Import theme…" Click="ImportTheme_Click" Margin="0,0,8,8" />
+                        <Button Content="Export theme…" Click="ExportTheme_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Font, corners and density" Style="{StaticResource Label}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Changing these on a built-in theme creates your own copy of it." />
+                    <WrapPanel>
+                        <ComboBox x:Name="FontBox" Width="260" Margin="0,0,8,8" SelectionChanged="ThemeOption_Changed" ToolTip="Interface font" />
+                        <ComboBox x:Name="FontSizeBox" Width="100" MinWidth="100" Margin="0,0,8,8" SelectionChanged="ThemeOption_Changed" ToolTip="Font size" />
+                        <ComboBox x:Name="CornersBox" Width="150" Margin="0,0,8,8" SelectionChanged="ThemeOption_Changed" ToolTip="Corners" />
+                        <ComboBox x:Name="DensityBox" Width="150" Margin="0,0,8,8" SelectionChanged="ThemeOption_Changed" ToolTip="Interface density" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Tab look" Style="{StaticResource Label}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Make the tab backgrounds see-through or invisible, and let the active tab glow in the accent colour. Below solid, the active tab is underlined in the accent colour." />
+                    <StackPanel Orientation="Horizontal">
+                        <Slider x:Name="TabOpacitySlider" Width="260" Minimum="0" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True"
+                                ValueChanged="TabLook_Changed" AutomationProperties.Name="Tab background opacity" ToolTip="Tab background: invisible (left) to solid (right)" />
+                        <TextBlock x:Name="TabOpacityText" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="130" />
+                    </StackPanel>
+                    <CheckBox x:Name="GlowBox" Content="Neon glow on the active tab" Margin="0,6,0,0" Click="TabLook_Changed" />
+
+                    <TextBlock Text="Tabs" Style="{StaticResource Label}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding Appearance.TabPosition}" Width="260" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="Tabs on top" Tag="{x:Static st:TabPosition.Top}" />
+                        <ComboBoxItem Content="Vertical tabs on the left" Tag="{x:Static st:TabPosition.Left}" />
+                        <ComboBoxItem Content="Vertical tabs on the right" Tag="{x:Static st:TabPosition.Right}" />
+                    </ComboBox>
+
+                    <TextBlock Text="Sidebar" Style="{StaticResource Label}" />
+                    <CheckBox Content="Show the sidebar (bookmarks, history, downloads)" IsChecked="{i:SettingBinding Appearance.SidebarVisible}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding Appearance.SidebarPosition}" Width="260" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <ComboBoxItem Content="Sidebar on the right" Tag="{x:Static st:SidebarPosition.Right}" />
+                        <ComboBoxItem Content="Sidebar on the left" Tag="{x:Static st:SidebarPosition.Left}" />
+                    </ComboBox>
+
+                    <TextBlock Text="Toolbar" Style="{StaticResource Label}" />
+                    <CheckBox Content="Bookmarks bar (Ctrl+Shift+B)" IsChecked="{i:SettingBinding Appearance.ShowBookmarksBar}" />
+                    <CheckBox Content="Home button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Home}" />
+                    <CheckBox Content="Bookmarks button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Bookmarks}" />
+                    <CheckBox Content="History button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.History}" />
+                    <CheckBox Content="Downloads button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Downloads}" />
+                    <CheckBox Content="Sidebar button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Sidebar}" />
+                    <CheckBox Content="Privacy shield in the address bar" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Shield}" />
+                    <CheckBox Content="Performance manager button" IsChecked="{i:SettingBinding Appearance.ToolbarButtons.Performance}" />
+
+                    <TextBlock Text="Web page colours" Style="{StaticResource Label}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding Appearance.WebColorScheme}" Width="260" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="Match the Armchro theme" Tag="{x:Static st:WebColorScheme.FollowTheme}" />
+                        <ComboBoxItem Content="Match Windows" Tag="{x:Static st:WebColorScheme.System}" />
+                        <ComboBoxItem Content="Light" Tag="{x:Static st:WebColorScheme.Light}" />
+                        <ComboBoxItem Content="Dark" Tag="{x:Static st:WebColorScheme.Dark}" />
+                    </ComboBox>
+                    <TextBlock Style="{StaticResource Hint}" Text="Tells websites which colour scheme you prefer; sites that support dark mode follow it." />
+                </StackPanel>
+
+                <!-- New tab page -->
+                <StackPanel x:Name="NewTabSection" Style="{StaticResource Section}" Tag="new tab page background shortcuts clock greeting layout">
+                    <TextBlock Text="New tab page" Style="{StaticResource Heading}" />
+                    <CheckBox Content="Search box" IsChecked="{i:SettingBinding NewTabPage.ShowSearchBox}" />
+                    <CheckBox Content="Clock and greeting" IsChecked="{i:SettingBinding NewTabPage.ShowClock}" />
+                    <CheckBox Content="Your shortcuts" IsChecked="{i:SettingBinding NewTabPage.ShowShortcuts}" />
+                    <CheckBox Content="Most visited sites (from your history, on this PC only)" IsChecked="{i:SettingBinding NewTabPage.ShowTopSites}" />
+                    <TextBlock Text="Layout" Style="{StaticResource Label}" />
+                    <WrapPanel>
+                        <TextBlock Text="Tiles per row" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="ColumnsBox" Width="90" MinWidth="90" SelectedItem="{i:SettingBinding NewTabPage.ShortcutColumns}" Margin="0,0,20,0" />
+                        <TextBlock Text="Most visited tiles" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="TopSitesBox" Width="90" MinWidth="90" SelectedItem="{i:SettingBinding NewTabPage.MaxTopSites}" />
+                    </WrapPanel>
+                    <TextBlock Text="Greeting (optional)" Style="{StaticResource Label}" />
+                    <TextBox Width="420" HorizontalAlignment="Left" MaxLength="80" Text="{i:SettingBinding NewTabPage.Greeting}" />
+                    <TextBlock Text="Background image" Style="{StaticResource Label}" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Choose image…" Click="ChooseBackground_Click" Margin="0,0,8,0" />
+                        <Button Content="Remove" Click="RemoveBackground_Click" Margin="0,0,12,0" />
+                        <TextBlock x:Name="BackgroundName" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Darken background" Style="{StaticResource Label}" />
+                    <Slider Width="300" HorizontalAlignment="Left" Minimum="0" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True"
+                            Value="{i:SettingBinding NewTabPage.BackgroundDim}" />
+                    <Button Content="Show sites I removed from Most visited" Click="RestoreTopSites_Click" HorizontalAlignment="Left" Margin="0,16,0,0" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Add or remove shortcuts directly on the new tab page." />
+                </StackPanel>
+
+                <!-- Privacy -->
+                <StackPanel x:Name="PrivacySection" Style="{StaticResource Section}" Tag="privacy ads trackers blocking filter lists easylist cookies tracking prevention gpc passwords autofill allowlist custom rules">
+                    <TextBlock Text="Privacy and blocking" Style="{StaticResource Heading}" />
+                    <CheckBox Content="Block ads and trackers" IsChecked="{i:SettingBinding Privacy.BlockingEnabled}" FontWeight="SemiBold" />
+                    <StackPanel Margin="46,0,0,0" IsEnabled="{Binding Privacy.BlockingEnabled}">
+                        <CheckBox Content="Ads" IsChecked="{i:SettingBinding Privacy.BlockAds}" />
+                        <CheckBox Content="Trackers and analytics" IsChecked="{i:SettingBinding Privacy.BlockTrackers}" />
+                        <CheckBox Content="Annoyances (requires an annoyance list below)" IsChecked="{i:SettingBinding Privacy.BlockAnnoyances}" />
+                        <CheckBox Content="Hide empty ad spaces on pages" IsChecked="{i:SettingBinding Privacy.CosmeticFiltering}" />
+                        <CheckBox Content="Hide ads using generic rules on every site (more thorough, slightly slower page loads)" IsChecked="{i:SettingBinding Privacy.GenericCosmeticFiltering}" />
+                    </StackPanel>
+                    <CheckBox Content="Block dangerous sites (malware and phishing lists)" IsChecked="{i:SettingBinding Privacy.BlockMalicious}" Margin="0,10,0,0" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Works together with Microsoft Defender SmartScreen, which is always on." />
+
+                    <TextBlock Text="Tracking prevention (browser engine)" Style="{StaticResource Label}" />
+                    <ComboBox SelectedValuePath="Tag" SelectedValue="{i:SettingBinding Privacy.TrackingPrevention}" Width="360" HorizontalAlignment="Left">
+                        <ComboBoxItem Content="Off" Tag="{x:Static st:TrackingPreventionLevel.None}" />
+                        <ComboBoxItem Content="Basic: block harmful trackers only" Tag="{x:Static st:TrackingPreventionLevel.Basic}" />
+                        <ComboBoxItem Content="Balanced: block trackers from sites you haven't visited" Tag="{x:Static st:TrackingPreventionLevel.Balanced}" />
+                        <ComboBoxItem Content="Strict: block most trackers and third-party tracking cookies" Tag="{x:Static st:TrackingPreventionLevel.Strict}" />
+                    </ComboBox>
+                    <TextBlock Style="{StaticResource Hint}" Text="Strict gives the strongest third-party cookie protection but can break some sign-in pop-ups and embedded content." />
+
+                    <CheckBox Content="Ask sites not to sell or share my data (Global Privacy Control)" IsChecked="{i:SettingBinding Privacy.SendGlobalPrivacyControl}" Margin="0,10,0,0" />
+                    <CheckBox Content="Offer to save passwords (stored encrypted by Windows, never in plain text)" IsChecked="{i:SettingBinding Privacy.PasswordAutosave}" />
+                    <CheckBox Content="Save and fill addresses and form data" IsChecked="{i:SettingBinding Privacy.GeneralAutofill}" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Manage cookies…" Click="ManageCookies_Click" Margin="0,0,8,8" />
+                        <Button Content="Clear browsing data…" Click="ClearData_Click" Margin="0,0,8,8" />
+                        <Button Content="Privacy dashboard" Click="PrivacyDashboard_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Sites where ad blocking is paused" Style="{StaticResource Label}" />
+                    <ListBox x:Name="AllowList" MaxHeight="150" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBox x:Name="AllowSiteBox" Width="300" ToolTip="example.com" />
+                        <Button Content="Add" Click="AddAllowed_Click" Margin="8,0" />
+                        <Button Content="Remove selected" Click="RemoveAllowed_Click" />
+                    </StackPanel>
+
+                    <TextBlock Text="Filter lists (shared by all profiles)" Style="{StaticResource Label}" />
+                    <ItemsControl x:Name="FilterLists" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="UpdateListsButton" Content="Update lists now" Click="UpdateLists_Click" Margin="0,0,8,8" />
+                        <Button Content="Add list by URL…" Click="AddList_Click" Margin="0,0,8,8" />
+                        <TextBlock x:Name="ListsStatus" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="4,0,0,8" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="Supported: Adblock Plus / EasyList syntax (network rules, element hiding), hosts files and plain domain lists. Scriptlet and redirect rules are skipped. Lists update automatically every few days; downloading a list sends nothing about your browsing." />
+
+                    <TextBlock Text="Custom rules" Style="{StaticResource Label}" />
+                    <TextBox x:Name="CustomRulesBox" AcceptsReturn="True" Height="140" VerticalContentAlignment="Top" Padding="8"
+                             FontFamily="Cascadia Mono, Consolas" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                             LostKeyboardFocus="CustomRules_LostKeyboardFocus" />
+                    <TextBlock Style="{StaticResource Hint}" Text="One rule per line. Examples: ||ads.example.com^   example.com##.banner   @@||example.com^$document (allow a site)" />
+                    <TextBlock x:Name="CustomRulesStatus" Style="{StaticResource Hint}" />
+                </StackPanel>
+
+                <!-- Security -->
+                <StackPanel x:Name="SecuritySection" Style="{StaticResource Section}" Tag="security defender scan downloads dangerous smartscreen certificate mark web">
+                    <TextBlock Text="Security" Style="{StaticResource Heading}" />
+                    <CheckBox Content="Scan finished downloads with Microsoft Defender" IsChecked="{i:SettingBinding Security.ScanDownloadsWithDefender}" />
+                    <TextBlock x:Name="DefenderStatus" Style="{StaticResource Hint}" />
+                    <CheckBox Content="Warn about downloads that can run programs or hide their real type" IsChecked="{i:SettingBinding Security.WarnDangerousDownloads}" />
+                    <CheckBox Content="Mark downloaded files as coming from the internet (Mark of the Web)" IsChecked="{i:SettingBinding Security.AddMarkOfTheWeb}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Lets Windows SmartScreen and Office Protected View check files when you open them." />
+                    <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                        <TextBlock TextWrapping="Wrap" Text="Always on and not configurable: Microsoft Defender SmartScreen checks of pages and downloads, Chromium's site isolation and sandboxing, and certificate error warnings. Armchro does not include its own antivirus engine." />
+                    </Border>
+                    <Button Content="Open Security center" Click="SecurityCenter_Click" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                </StackPanel>
+
+                <!-- Performance -->
+                <StackPanel x:Name="PerformanceSection" Style="{StaticResource Section}" Tag="performance sleeping tabs memory unload hardware acceleration gpu startup windows">
+                    <TextBlock Text="Performance and system" Style="{StaticResource Heading}" />
+                    <CheckBox Content="Put inactive tabs to sleep" IsChecked="{i:SettingBinding Performance.SleepingTabsEnabled}" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Margin="46,4,0,0">
+                        <TextBlock Text="after" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="SleepBox" Width="160" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{i:SettingBinding Performance.SleepAfterMinutes}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="Sleeping tabs keep their page but stop using CPU. Tabs playing audio, downloading or asking for a permission never sleep." Margin="46,4,0,6" />
+                    <TextBlock Text="Unload inactive tabs completely (frees all their memory)" Style="{StaticResource Label}" />
+                    <ComboBox x:Name="UnloadBox" Width="200" HorizontalAlignment="Left" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{i:SettingBinding Performance.UnloadAfterMinutes}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Unloaded tabs reload when you open them. Pinned tabs are never unloaded automatically." />
+                    <CheckBox Content="Use less memory for background tabs" IsChecked="{i:SettingBinding Performance.LowMemoryForBackgroundTabs}" Margin="0,8,0,0" />
+                    <TextBlock Text="Never put these sites to sleep" Style="{StaticResource Label}" />
+                    <ListBox x:Name="NeverSleepList" MaxHeight="130" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBox x:Name="NeverSleepBox" Width="300" ToolTip="example.com" />
+                        <Button Content="Add" Click="AddNeverSleep_Click" Margin="8,0" />
+                        <Button Content="Remove selected" Click="RemoveNeverSleep_Click" />
+                    </StackPanel>
+                    <TextBlock Text="System (all profiles)" Style="{StaticResource Label}" />
+                    <CheckBox x:Name="HardwareAccelerationBox" Content="Use hardware acceleration for web pages when available" Click="HardwareAcceleration_Click" />
+                    <CheckBox x:Name="GpuInterfaceBox" Content="Also draw the Armchro interface (tabs, toolbar, panels) with the GPU" Click="GpuInterface_Click" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Both take effect after restarting Armchro. Drawing the interface in software starts faster and uses less memory on most PCs; web pages stay GPU-accelerated." />
+                    <CheckBox x:Name="StartWithWindowsBox" Content="Start Armchro when I sign in to Windows" Click="StartWithWindows_Click" />
+                    <Button Content="Open Performance manager" Click="PerformanceManager_Click" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                </StackPanel>
+
+                <!-- Downloads -->
+                <StackPanel x:Name="DownloadsSection" Style="{StaticResource Section}" Tag="downloads folder location save ask">
+                    <TextBlock Text="Downloads" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Location" Style="{StaticResource Label}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="DownloadFolderText" VerticalAlignment="Center" MaxWidth="480" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                        <Button Content="Change…" Click="ChangeDownloadFolder_Click" Margin="0,0,8,0" />
+                        <Button Content="Reset" Click="ResetDownloadFolder_Click" />
+                    </StackPanel>
+                    <CheckBox Content="Ask where to save each file" IsChecked="{i:SettingBinding Downloads.AskWhereToSave}" Margin="0,12,0,0" />
+                    <CheckBox Content="Show the downloads panel when a download starts" IsChecked="{i:SettingBinding Downloads.OpenPanelWhenStarted}" />
+                </StackPanel>
+
+                <!-- Profiles -->
+                <StackPanel x:Name="ProfilesSection" Style="{StaticResource Section}" Tag="profiles accounts google personal school work switch">
+                    <TextBlock Text="Profiles" Style="{StaticResource Heading}" />
+                    <TextBlock TextWrapping="Wrap" Text="Each profile is completely separate: its own cookies, Google and other sign-ins, history, bookmarks, settings and storage. Use one profile per Google account (for example Personal, School, Work)." />
+                    <TextBlock x:Name="CurrentProfileText" Style="{StaticResource Label}" />
+                    <WrapPanel>
+                        <Button Content="Edit this profile…" Click="EditProfile_Click" Margin="0,0,8,8" />
+                        <Button Content="Manage profiles…" Click="ManageProfiles_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <CheckBox x:Name="PickerBox" Content="Show the profile picker when Armchro starts" Click="Picker_Click" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <!-- Backup -->
+                <StackPanel x:Name="BackupSection" Style="{StaticResource Section}" Tag="backup restore export import settings database">
+                    <TextBlock Text="Backup and restore" Style="{StaticResource Heading}" />
+                    <TextBlock Text="Settings and bookmarks" Style="{StaticResource Label}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Exports this profile's settings (including custom themes) and bookmarks to a .zip file. Passwords, cookies and history are never included." />
+                    <WrapPanel>
+                        <Button Content="Export backup…" Click="ExportBackup_Click" Margin="0,0,8,8" />
+                        <Button Content="Restore from backup…" Click="ImportBackup_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <TextBlock Text="Automatic database backups" Style="{StaticResource Label}" />
+                    <TextBlock x:Name="DbBackupText" Style="{StaticResource Hint}" />
+                    <WrapPanel>
+                        <Button Content="Back up now" Click="BackupNow_Click" Margin="0,0,8,8" />
+                        <Button Content="Open profile folder" Click="OpenProfileFolder_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- About -->
+                <StackPanel x:Name="AboutSection" Style="{StaticResource Section}" Tag="about version licenses webview2 logs">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <Image Source="/Assets/armchro-256.png" Width="56" Height="56" Margin="0,0,16,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Armchro Browser" FontSize="{DynamicResource UiFontSizeTitle}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="AboutDetails" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,14,0,0">
+                        <Button Content="Open log folder" Click="OpenLogs_Click" Margin="0,0,8,8" />
+                        <Button Content="Open data folder" Click="OpenDataFolder_Click" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <TextBlock Text="Open-source components" Style="{StaticResource Label}" />
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               Text="Microsoft Edge WebView2 (Chromium) · Microsoft.Data.Sqlite and SQLite (public domain) · .NET and WPF (MIT). Filter lists are downloaded from their publishers (EasyList, EasyPrivacy, malware-filter, Peter Lowe, Fanboy) under their own licences." />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

@@ -1,0 +1,26 @@
+{
+  "mainThreadPercentOfOneCpu": [
+    5.44,
+    5.93,
+    6.32,
+    11.2,
+    2.9,
+    5.09,
+    9.28,
+    5.74
+  ],
+  "otherThreadsPercentOfOneCpu": [
+    26.6,
+    9.88,
+    18.25,
+    6.59,
+    7.99,
+    4.52,
+    4.28,
+    3.59
+  ],
+  "env": "",
+  "label": "v040",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-05T18:25:00"
+}

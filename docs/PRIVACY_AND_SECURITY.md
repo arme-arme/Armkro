@@ -1,0 +1,90 @@
+# Privacy and security
+
+## What Armchro sends over the network by itself
+
+Besides the pages you visit, Armchro makes only these requests:
+
+| Request | When | Data sent |
+|---|---|---|
+| Filter-list downloads (easylist.to, malware-filter.gitlab.io, and any list you add) | ~20 s after start, then when lists are older than 4 days | A plain HTTP GET with the user agent `ArmchroBrowser` (no version), no cookies. Nothing about your browsing. |
+| Search suggestions | Only if you turn on **Show search suggestions while typing** (off by default), never in private windows | The text you type in the address bar, to your chosen search engine. No cookies are stored or sent, and each profile uses its own connections, so the search engine cannot link your profiles through these requests. |
+| Microsoft services used by the engine | Managed by WebView2 | SmartScreen reputation checks (Microsoft Defender SmartScreen) and engine component updates, as in Microsoft Edge. |
+
+Armchro has no telemetry, no analytics and no account system. History, bookmarks and settings never
+leave your PC unless you export them.
+
+## What is stored on your PC
+
+- Per profile: history, bookmarks, download list, site permissions, security events and daily blocking
+  counts (domain and category only, never page addresses) in `profile.db`; settings; open tabs.
+- Cookies, site storage and cache: in the profile's Chromium data folder, managed by the engine.
+- Passwords: not saved unless you turn on **Offer to save passwords**; then the engine stores them
+  encrypted with Windows DPAPI. Armchro itself never stores passwords.
+- Filter lists, and since 0.4.0 their compiled form (`FilterLists\engine.cache`, about 19 MB). It contains only the
+  lists' rules and nothing about your browsing.
+- Logs contain diagnostic messages and never full page addresses.
+- A user name or password written into an address (`https://user:password@host/`) is never stored or shown: it is removed before anything is saved (history, open tabs, bookmarks, downloads, security events).
+
+## Ad and tracker blocking
+
+- Engine: Adblock Plus / EasyList syntax - network rules with `||`, `|`, `^`, `*` and the options
+  `third-party`, `first-party`, resource types, `domain=`, `important`, `match-case`, `document`,
+  `elemhide`, `generichide`; element-hiding rules (`##`, `#@#`); hosts files; plain domain lists.
+- Skipped on purpose (they could block more than intended if partially implemented): regular-expression
+  rules, `$redirect`, `$csp`, `$removeparam`, `$popup`, scriptlets (`##+js`) and procedural cosmetic
+  filters. The number of skipped lines is shown in the log.
+- Page navigations you start are never blocked by ad rules; only the malicious-site lists can stop a page,
+  and then with a warning you can read and bypass.
+- Pausing blocking for a site never disables malicious-site protection.
+
+## Security protections
+
+| Protection | Source |
+|---|---|
+| Sandboxing, site isolation, certificate validation, mixed-content blocking | Chromium (WebView2), unmodified |
+| Malicious page and download reputation | Microsoft Defender SmartScreen (always on; for programs it may hold, its Keep/Delete choice is shown in the engine's download panel; Armchro never decides for you) |
+| Malware and phishing site lists | URLhaus and Phishing URL Blocklist (malware-filter project) |
+| Download malware scanning | Microsoft Defender (`MpCmdRun.exe`) when available |
+| Risky download warnings | Armchro's analysis: file types Windows runs or follows, double extensions, look-alike and invisible characters, the server's MIME type, program content behind a harmless name, programs inside ZIP files |
+| Mark of the Web | Added to downloads so Windows and Office treat them as internet files |
+| Permission prompts | Camera, microphone, location, notifications, clipboard, sensors, MIDI, file editing, fonts, window management, automatic downloads |
+
+Armchro does **not** include an antivirus engine and does not claim complete protection. When Microsoft
+Defender is unavailable (for example because another antivirus product replaced it), downloads are shown
+as "not scanned".
+
+## Isolation between profiles
+
+Every profile has its own engine profile (cookies, sign-ins such as different Google accounts, storage,
+IndexedDB, Cache Storage, service workers, permissions, HTTP authentication and HTTP cache), its own
+database and settings; nothing is shared, which the end-to-end tests verify. Deleting a profile closes its
+windows, asks the engine to delete its data and deletes its folder. The engine does not always finish its part when it exits, so Armchro removes whatever is left of the profile's cookies, cache and storage at its next start, before the engine runs; until then that data can still be on disk. If a
+file is in use, the profile stays listed as "deletion not finished" and is removed at the next start.
+
+## Android (0.4.0)
+
+The Android app uses the same blocker and lists, and sends the same Armchro traffic (filter-list downloads
+only). The differences:
+
+- **Web engine:** Android System WebView (Chromium, updated by Google Play) instead of WebView2. Google Safe
+  Browsing in WebView is turned on. Android does not offer SmartScreen, Defender scanning or Mark of the Web.
+- **Certificate errors** are never bypassed: the page is not loaded, and there is no "continue anyway".
+- **Dangerous-site lists** show a warning page with "Go back" and "Continue anyway". The "continue" link only
+  works with a secret that changes at every app start, so a web page cannot fake it.
+- **One cookie store:** all tabs share cookies (no profiles, no private tabs yet). Third-party cookies can be
+  blocked in Settings.
+- **Sites get no camera, microphone or location access** in this version. Requests are refused.
+- **Links to other apps** (`tel:`, `mailto:`, `intent:` and others) only open after a tap on the page and a
+  confirmation. `intent:` links can only open activities that accept browser links, never a component the
+  page chooses.
+- **Storage:** app-private storage, excluded from Android cloud backup. Uninstalling removes everything.
+- **Resource types:** WebView does not report them, so the blocker guesses them (see [ANDROID.md](ANDROID.md)).
+- **Signing:** the APK is signed with Armchro's own key (not Google Play signing). Android shows a warning when
+  you install it from a file.
+
+What was and was not tested on Android: see [TESTING.md](TESTING.md#android-040). Android is a new platform for
+Armchro and has had much less testing than the Windows app.
+
+## Reporting problems
+
+Use the Security center's event history and the log folder (Settings → About) when investigating an issue.

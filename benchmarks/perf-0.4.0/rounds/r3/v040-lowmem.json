@@ -1,0 +1,130 @@
+{
+  "before": {
+    "Name": "8 tabs, normal",
+    "Processes": 15,
+    "PrivateMB": 884.4,
+    "WorkingSetMB": 873.8,
+    "PrivateWorkingSetMB": 379.6,
+    "UiPrivateMB": 72.7,
+    "UiWorkingSetMB": 157.6,
+    "UiHandles": 699,
+    "UiThreads": 24,
+    "UiGdi": 23,
+    "UiUser": 62,
+    "CpuPercent": 1.011,
+    "UiCpuPercent": 0,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 72.7,
+        "WorkingSetMB": 157.6,
+        "CpuPercent": 0
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 81.9,
+        "WorkingSetMB": 162,
+        "CpuPercent": 0.214
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 3,
+        "WorkingSetMB": 15.1,
+        "CpuPercent": 0
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 25.4,
+        "WorkingSetMB": 60.2,
+        "CpuPercent": 0.019
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 294,
+        "WorkingSetMB": 163.5,
+        "CpuPercent": 0.214
+      },
+      "renderer": {
+        "Count": 9,
+        "PrivateMB": 407.5,
+        "WorkingSetMB": 315.4,
+        "CpuPercent": 0.564
+      }
+    }
+  },
+  "after": {
+    "Name": "8 tabs, under memory pressure",
+    "Processes": 8,
+    "PrivateMB": 361.4,
+    "WorkingSetMB": 574.5,
+    "PrivateWorkingSetMB": 216.3,
+    "UiPrivateMB": 73,
+    "UiWorkingSetMB": 158.4,
+    "UiHandles": 648,
+    "UiThreads": 16,
+    "UiGdi": 23,
+    "UiUser": 36,
+    "CpuPercent": 3.443,
+    "UiCpuPercent": 0,
+    "UiMainThreadPercentOfOneCpu": 0,
+    "UiOtherThreadsPercentOfOneCpu": 0,
+    "CpuSeconds": 20,
+    "ByRole": {
+      "ui": {
+        "Count": 1,
+        "PrivateMB": 73,
+        "WorkingSetMB": 158.4,
+        "CpuPercent": 0
+      },
+      "browser": {
+        "Count": 1,
+        "PrivateMB": 69.9,
+        "WorkingSetMB": 150.6,
+        "CpuPercent": 2.276
+      },
+      "crashpad": {
+        "Count": 1,
+        "PrivateMB": 2.8,
+        "WorkingSetMB": 10.4,
+        "CpuPercent": 0.019
+      },
+      "utility": {
+        "Count": 2,
+        "PrivateMB": 25.5,
+        "WorkingSetMB": 60.3,
+        "CpuPercent": 0.603
+      },
+      "gpu": {
+        "Count": 1,
+        "PrivateMB": 106.6,
+        "WorkingSetMB": 88.7,
+        "CpuPercent": 0.311
+      },
+      "renderer": {
+        "Count": 2,
+        "PrivateMB": 83.7,
+        "WorkingSetMB": 106.1,
+        "CpuPercent": 0.233
+      }
+    }
+  },
+  "policyChecks": 7,
+  "lifecycles": [
+    "Unloaded",
+    "Unloaded",
+    "Unloaded",
+    "Unloaded",
+    "Unloaded",
+    "Unloaded",
+    "Unloaded",
+    "Live"
+  ],
+  "freedPrivateMB": 523,
+  "durationSeconds": 80,
+  "label": "v040",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-04T19:45:59"
+}

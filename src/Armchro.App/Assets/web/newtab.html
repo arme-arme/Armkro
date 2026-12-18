@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New tab</title>
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <div id="background"></div>
+  <main id="page">
+    <section id="private-banner" hidden>
+      <h2>Private window</h2>
+      <p>Pages you open here are not saved in your history, and their cookies and site data are deleted when you close every private window of this profile. Downloads and bookmarks you create are kept.</p>
+    </section>
+
+    <section id="clock-area" hidden>
+      <div id="clock"></div>
+      <div id="greeting"></div>
+    </section>
+
+    <form id="search-form" autocomplete="off" hidden>
+      <span class="search-icon" aria-hidden="true">&#x2315;</span>
+      <input id="search" type="text" spellcheck="false" aria-label="Search or enter address" placeholder="Search Google or type a URL">
+    </form>
+
+    <section id="shortcuts-area" hidden>
+      <div class="section-title">Shortcuts</div>
+      <div id="shortcuts" class="grid"></div>
+      <form id="add-form" hidden>
+        <input id="add-title" type="text" placeholder="Name" maxlength="60">
+        <input id="add-url" type="text" placeholder="Address (example.com)" maxlength="2000">
+        <button type="submit" class="primary">Add</button>
+        <button type="button" id="add-cancel">Cancel</button>
+      </form>
+    </section>
+
+    <section id="topsites-area" hidden>
+      <div class="section-title">Most visited</div>
+      <div id="topsites" class="grid"></div>
+    </section>
+  </main>
+  <button id="customize" type="button" title="Customize this page">Customize</button>
+  <script src="newtab.js"></script>
+</body>
+</html>

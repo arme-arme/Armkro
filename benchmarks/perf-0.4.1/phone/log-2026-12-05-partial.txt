@@ -1,0 +1,29 @@
+2026-12-05T18:57:57 phone: Redmi 13, Android 16
+2026-12-05T18:58:14 waiting for the installation to be confirmed on the phone (Performing Streamed Install adb.exe: failed to install C:\Armchro\dist\Armchro-0.4.0-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user] System.Management.Automation.RemoteException)
+2026-12-05T18:58:30 installed Armchro-0.4.0-android.apk
+2026-12-05T18:58:57 v040 first start (new profile): launch 2864 ms, CPU 0:13.02, PSS 250.4 MB, native heap 41.4 MB
+2026-12-05T19:00:03 v040 normal start: launch 2558 ms, CPU 0:06.47, PSS 231.5 MB, native heap 32.7 MB
+2026-12-05T19:00:28 v040 normal start: launch 2569 ms, CPU 0:06.53, PSS 232.1 MB, native heap 32.8 MB
+2026-12-05T19:00:54 v040 normal start: launch 2612 ms, CPU 0:06.73, PSS 227.6 MB, native heap 32.9 MB
+2026-12-05T19:01:20 v040 normal start: launch 2572 ms, CPU 0:07.27, PSS 249.6 MB, native heap 35.8 MB
+2026-12-05T19:01:46 v040 normal start: launch 2499 ms, CPU 0:06.54, PSS 228.1 MB, native heap 32.7 MB
+2026-12-05T19:01:52 installed Armchro-0.4.1-android.apk
+2026-12-05T19:02:18 v041 first start after update: launch 2555 ms, CPU 0:06.22, PSS 227.8 MB, native heap 32.3 MB
+2026-12-05T19:03:04 v041 normal start: launch 2084 ms, CPU 0:03.98, PSS 167.8 MB, native heap 31.8 MB
+2026-12-05T19:03:05 waiting for the phone to be unlocked
+2026-12-05T19:03:21 waiting for the phone to be unlocked
+2026-12-05T19:03:36 waiting for the phone to be unlocked
+2026-12-05T19:03:52 waiting for the phone to be unlocked
+2026-12-05T19:04:07 waiting for the phone to be unlocked
+2026-12-05T19:04:22 waiting for the phone to be unlocked
+2026-12-05T19:04:38 waiting for the phone to be unlocked
+2026-12-05T19:04:53 waiting for the phone to be unlocked
+2026-12-05T19:05:09 waiting for the phone to be unlocked
+2026-12-05T19:05:24 waiting for the phone to be unlocked
+2026-12-05T19:05:40 waiting for the phone to be unlocked
+2026-12-05T19:05:55 waiting for the phone to be unlocked
+2026-12-05T19:06:10 waiting for the phone to be unlocked
+2026-12-05T19:06:26 waiting for the phone to be unlocked
+2026-12-05T19:06:41 waiting for the phone to be unlocked
+2026-12-05T19:06:57 waiting for the phone to be unlocked
+2026-12-05T19:07:38 v041 normal start: launch 2588 ms, CPU 0:04.30, PSS 188 MB, native heap 31.5 MB

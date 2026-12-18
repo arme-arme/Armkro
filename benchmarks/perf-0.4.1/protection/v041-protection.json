@@ -1,0 +1,116 @@
+{
+  "samplesPerKind": 20,
+  "firstStart": {
+    "engineFromCompiledCache": false,
+    "lists": {
+      "easylist": {
+        "resources": 20,
+        "resourcesBlocked": 20,
+        "byKind": {
+          "host": 20
+        },
+        "navigations": 0,
+        "warningPagesShown": 0,
+        "warningListNames": [],
+        "requestsThatReachedTheServer": []
+      },
+      "easyprivacy": {
+        "resources": 20,
+        "resourcesBlocked": 20,
+        "byKind": {
+          "host": 20
+        },
+        "navigations": 0,
+        "warningPagesShown": 0,
+        "warningListNames": [],
+        "requestsThatReachedTheServer": []
+      },
+      "urlhaus": {
+        "resources": 40,
+        "resourcesBlocked": 40,
+        "byKind": {
+          "host": 20,
+          "host\u002Bpath": 20
+        },
+        "navigations": 20,
+        "warningPagesShown": 20,
+        "warningListNames": [
+          "Malicious URL Blocklist (URLhaus)"
+        ],
+        "requestsThatReachedTheServer": []
+      },
+      "phishing": {
+        "resources": 40,
+        "resourcesBlocked": 40,
+        "byKind": {
+          "host": 20,
+          "host\u002Bpath": 20
+        },
+        "navigations": 20,
+        "warningPagesShown": 20,
+        "warningListNames": [
+          "Phishing URL Blocklist"
+        ],
+        "requestsThatReachedTheServer": []
+      }
+    }
+  },
+  "nextStart": {
+    "engineFromCompiledCache": true,
+    "lists": {
+      "easylist": {
+        "resources": 20,
+        "resourcesBlocked": 20,
+        "byKind": {
+          "host": 20
+        },
+        "navigations": 0,
+        "warningPagesShown": 0,
+        "warningListNames": [],
+        "requestsThatReachedTheServer": []
+      },
+      "easyprivacy": {
+        "resources": 20,
+        "resourcesBlocked": 20,
+        "byKind": {
+          "host": 20
+        },
+        "navigations": 0,
+        "warningPagesShown": 0,
+        "warningListNames": [],
+        "requestsThatReachedTheServer": []
+      },
+      "urlhaus": {
+        "resources": 40,
+        "resourcesBlocked": 40,
+        "byKind": {
+          "host": 20,
+          "host\u002Bpath": 20
+        },
+        "navigations": 20,
+        "warningPagesShown": 20,
+        "warningListNames": [
+          "Malicious URL Blocklist (URLhaus)"
+        ],
+        "requestsThatReachedTheServer": []
+      },
+      "phishing": {
+        "resources": 40,
+        "resourcesBlocked": 40,
+        "byKind": {
+          "host": 20,
+          "host\u002Bpath": 20
+        },
+        "navigations": 20,
+        "warningPagesShown": 20,
+        "warningListNames": [
+          "Phishing URL Blocklist"
+        ],
+        "requestsThatReachedTheServer": []
+      }
+    }
+  },
+  "label": "v041",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-05T18:55:28"
+}

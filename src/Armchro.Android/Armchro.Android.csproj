@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Armchro for Android. Needs the .NET "android" workload, so it is NOT part of Armchro.slnx (the Windows
+    solution must keep building with a plain .NET SDK). Build it with tools/build-android.ps1 (see docs/BUILD.md).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Armchro.Mobile</RootNamespace>
+    <AssemblyName>Armchro.Mobile</AssemblyName>
+    <ApplicationId>com.armchro.browser</ApplicationId>
+    <ApplicationTitle>Armchro</ApplicationTitle>
+    <!-- versionCode: major * 10000 + minor * 100 + patch (0.4.1 = 401). Must grow with every release. -->
+    <ApplicationVersion>401</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- Phones (arm64 and older 32-bit arm) and the x86_64 emulator. -->
+    <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Settings, themes and sessions are read with reflection-based System.Text.Json. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <TrimMode>partial</TrimMode>
+    <AndroidUseAapt2>true</AndroidUseAapt2>
+    <!-- The app supports Android 7 to 16: APIs that newer Android versions deprecate are only called on the older
+         versions they belong to (each such call is guarded by a version check). -->
+    <NoWarn>$(NoWarn);CA1422;CS0618;CS0672</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Armchro.Core\Armchro.Core.csproj" />
+    <!-- Keep all of Armchro.Core: it is used through reflection (JSON) and is small. -->
+    <TrimmerRootAssembly Include="Armchro.Core" RootMode="All" />
+  </ItemGroup>
+
+</Project>

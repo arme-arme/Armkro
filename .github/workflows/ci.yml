@@ -1,0 +1,33 @@
+name: CI
+
+# Builds the Windows app and runs the unit tests. The end-to-end tests need an interactive desktop and the
+# benchmarks need a quiet PC, so neither runs here. No secrets are used: the Android signing key never leaves
+# the maintainer's PC.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build (release configuration, no test hooks)
+        run: dotnet build src/Armchro.App -c Release -p:ArmchroTestHooks=false
+      - name: Unit tests
+        run: dotnet test tests/Armchro.Tests -c Release

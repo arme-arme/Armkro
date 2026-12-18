@@ -1,0 +1,26 @@
+{
+  "mainThreadPercentOfOneCpu": [
+    9.16,
+    9.95,
+    11.51,
+    8,
+    10,
+    8.47,
+    6.73,
+    13.12
+  ],
+  "otherThreadsPercentOfOneCpu": [
+    35.42,
+    49.74,
+    35.96,
+    9.34,
+    5.33,
+    29.37,
+    8.08,
+    8.75
+  ],
+  "env": "DOTNET_TieredPGO=1",
+  "label": "v040pgo",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-05T18:29:41"
+}

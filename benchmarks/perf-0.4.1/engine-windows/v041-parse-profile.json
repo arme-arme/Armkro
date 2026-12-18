@@ -1,0 +1,85 @@
+{
+  "coreDll": "%LOCALAPPDATA%\\Armchro-dev\\perf\\core041\\Armchro.Core.dll",
+  "networkRules": 299848,
+  "cosmeticRules": 24178,
+  "repeats": 7,
+  "uncachedBuild": {
+    "ms": 385,
+    "msAll": [
+      1022,
+      452,
+      390,
+      377,
+      378,
+      385,
+      374
+    ],
+    "allocatedMB": 98.3,
+    "gen0": 4,
+    "gen1": 1,
+    "gen2": 0,
+    "gcPauseMs": 48.3
+  },
+  "cacheWrite": {
+    "ms": 124,
+    "msAll": [
+      128,
+      126,
+      123,
+      143,
+      124,
+      124,
+      119
+    ],
+    "allocatedMB": 0,
+    "gen0": 0,
+    "gen1": 0,
+    "gen2": 0,
+    "gcPauseMs": 0
+  },
+  "cachedLoad": {
+    "ms": 324,
+    "msAll": [
+      343,
+      320,
+      330,
+      301,
+      325,
+      304,
+      407
+    ],
+    "allocatedMB": 45.7,
+    "gen0": 4,
+    "gen1": 2,
+    "gen2": 0,
+    "gcPauseMs": 48
+  },
+  "uncachedEngineRetainedMB": 31.8,
+  "cachedEngineRetainedMB": 28.9,
+  "cacheFileKB": 0,
+  "uncachedAllocationsByType": {
+    "sampledSmallMB": 26.4,
+    "sampledLargeObjectHeapMB": 72.1,
+    "sampledPinnedMB": 0,
+    "topTypesMB": {
+      "System.Byte[]": 54.9,
+      "System.Int32[]": 15.5,
+      "System.String": 13.1,
+      "System.String[]": 3.4,
+      "System.ValueTuple\u00602[System.Int32,System.String][]": 2.2,
+      "Armchro.Core.Privacy.NetworkFilter": 2.1,
+      "System.Char[]": 1.8,
+      "Armchro.Core.Privacy.CosmeticRule": 1.2,
+      "System.Collections.Generic.List\u00601[System.String]": 1.2,
+      "System.Collections.Generic.List\u00601[Armchro.Core.Privacy.NetworkFilter]": 0.6,
+      "Entry[System.String,System.Collections.Generic.List\u00601[System.String]][]": 0.6,
+      "Armchro.Core.Privacy.NetworkFilter[]": 0.5,
+      "Entry[System.String][]": 0.4,
+      "Entry[System.String,System.Collections.Generic.List\u00601[Armchro.Core.Privacy.NetworkFilter]][]": 0.3,
+      "System.UInt32": 0.2
+    }
+  },
+  "label": "v041",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-05T18:35:48"
+}

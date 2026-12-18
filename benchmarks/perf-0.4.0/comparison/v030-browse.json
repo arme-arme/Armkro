@@ -1,0 +1,305 @@
+{
+  "minutes": 60,
+  "actions": 346,
+  "navigations": 151,
+  "navigationMedianMs": 615.3,
+  "navigationP95Ms": 631.6,
+  "tabSwitchMedianMs": 45.7,
+  "tabSwitchP95Ms": 109.3,
+  "samples": [
+    {
+      "minute": 2.1,
+      "tabs": 3,
+      "processes": 10,
+      "privateMB": 566.1,
+      "workingSetMB": 674.9,
+      "uiPrivateMB": 108.5,
+      "cpuPercent": 2.163,
+      "uiCpuPercent": 0.937
+    },
+    {
+      "minute": 4.1,
+      "tabs": 3,
+      "processes": 10,
+      "privateMB": 551.7,
+      "workingSetMB": 604.4,
+      "uiPrivateMB": 101.4,
+      "cpuPercent": 1.029,
+      "uiCpuPercent": 0.202
+    },
+    {
+      "minute": 6,
+      "tabs": 5,
+      "processes": 13,
+      "privateMB": 774.8,
+      "workingSetMB": 832.6,
+      "uiPrivateMB": 107.1,
+      "cpuPercent": 1.034,
+      "uiCpuPercent": 0.248
+    },
+    {
+      "minute": 8.1,
+      "tabs": 5,
+      "processes": 12,
+      "privateMB": 728.6,
+      "workingSetMB": 796,
+      "uiPrivateMB": 104.2,
+      "cpuPercent": 1.098,
+      "uiCpuPercent": 0.225
+    },
+    {
+      "minute": 10,
+      "tabs": 4,
+      "processes": 11,
+      "privateMB": 672.4,
+      "workingSetMB": 772.6,
+      "uiPrivateMB": 103,
+      "cpuPercent": 1.038,
+      "uiCpuPercent": 0.148
+    },
+    {
+      "minute": 12.1,
+      "tabs": 4,
+      "processes": 11,
+      "privateMB": 654.5,
+      "workingSetMB": 750.4,
+      "uiPrivateMB": 102.9,
+      "cpuPercent": 0.756,
+      "uiCpuPercent": 0.106
+    },
+    {
+      "minute": 14,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 780.2,
+      "workingSetMB": 818.4,
+      "uiPrivateMB": 106.7,
+      "cpuPercent": 1.031,
+      "uiCpuPercent": 0.201
+    },
+    {
+      "minute": 16.1,
+      "tabs": 5,
+      "processes": 12,
+      "privateMB": 750,
+      "workingSetMB": 756.6,
+      "uiPrivateMB": 103.2,
+      "cpuPercent": 0.944,
+      "uiCpuPercent": 0.203
+    },
+    {
+      "minute": 18,
+      "tabs": 5,
+      "processes": 12,
+      "privateMB": 742.1,
+      "workingSetMB": 809.3,
+      "uiPrivateMB": 104.3,
+      "cpuPercent": 1.024,
+      "uiCpuPercent": 0.15
+    },
+    {
+      "minute": 20.1,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 791.8,
+      "workingSetMB": 796.3,
+      "uiPrivateMB": 105.5,
+      "cpuPercent": 1.132,
+      "uiCpuPercent": 0.137
+    },
+    {
+      "minute": 22,
+      "tabs": 7,
+      "processes": 14,
+      "privateMB": 885.4,
+      "workingSetMB": 855.4,
+      "uiPrivateMB": 105.6,
+      "cpuPercent": 1.211,
+      "uiCpuPercent": 0.172
+    },
+    {
+      "minute": 24.2,
+      "tabs": 8,
+      "processes": 14,
+      "privateMB": 902.3,
+      "workingSetMB": 920.4,
+      "uiPrivateMB": 107.5,
+      "cpuPercent": 0.967,
+      "uiCpuPercent": 0.086
+    },
+    {
+      "minute": 26,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 795.8,
+      "workingSetMB": 806,
+      "uiPrivateMB": 104.9,
+      "cpuPercent": 0.739,
+      "uiCpuPercent": 0.09
+    },
+    {
+      "minute": 28.2,
+      "tabs": 4,
+      "processes": 11,
+      "privateMB": 667.8,
+      "workingSetMB": 815.6,
+      "uiPrivateMB": 104.8,
+      "cpuPercent": 0.743,
+      "uiCpuPercent": 0.083
+    },
+    {
+      "minute": 30.1,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 791.5,
+      "workingSetMB": 818.6,
+      "uiPrivateMB": 103.7,
+      "cpuPercent": 1.117,
+      "uiCpuPercent": 0.18
+    },
+    {
+      "minute": 32.1,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 796.5,
+      "workingSetMB": 843.8,
+      "uiPrivateMB": 103.6,
+      "cpuPercent": 0.925,
+      "uiCpuPercent": 0.098
+    },
+    {
+      "minute": 34,
+      "tabs": 7,
+      "processes": 14,
+      "privateMB": 872.2,
+      "workingSetMB": 805.9,
+      "uiPrivateMB": 104.7,
+      "cpuPercent": 0.873,
+      "uiCpuPercent": 0.097
+    },
+    {
+      "minute": 36.1,
+      "tabs": 8,
+      "processes": 14,
+      "privateMB": 899.9,
+      "workingSetMB": 896.7,
+      "uiPrivateMB": 104.7,
+      "cpuPercent": 1.016,
+      "uiCpuPercent": 0.116
+    },
+    {
+      "minute": 38,
+      "tabs": 7,
+      "processes": 14,
+      "privateMB": 902,
+      "workingSetMB": 883.4,
+      "uiPrivateMB": 105,
+      "cpuPercent": 0.776,
+      "uiCpuPercent": 0.088
+    },
+    {
+      "minute": 40.1,
+      "tabs": 7,
+      "processes": 15,
+      "privateMB": 954.5,
+      "workingSetMB": 957.8,
+      "uiPrivateMB": 110.5,
+      "cpuPercent": 0.956,
+      "uiCpuPercent": 0.112
+    },
+    {
+      "minute": 42,
+      "tabs": 7,
+      "processes": 14,
+      "privateMB": 884.8,
+      "workingSetMB": 944.3,
+      "uiPrivateMB": 106.4,
+      "cpuPercent": 0.627,
+      "uiCpuPercent": 0.07
+    },
+    {
+      "minute": 44.1,
+      "tabs": 8,
+      "processes": 15,
+      "privateMB": 960.3,
+      "workingSetMB": 926.1,
+      "uiPrivateMB": 105.5,
+      "cpuPercent": 0.891,
+      "uiCpuPercent": 0.088
+    },
+    {
+      "minute": 46,
+      "tabs": 7,
+      "processes": 14,
+      "privateMB": 903.8,
+      "workingSetMB": 919.4,
+      "uiPrivateMB": 105.5,
+      "cpuPercent": 0.825,
+      "uiCpuPercent": 0.092
+    },
+    {
+      "minute": 48.1,
+      "tabs": 8,
+      "processes": 15,
+      "privateMB": 956.3,
+      "workingSetMB": 934.5,
+      "uiPrivateMB": 105.4,
+      "cpuPercent": 0.854,
+      "uiCpuPercent": 0.097
+    },
+    {
+      "minute": 50.1,
+      "tabs": 8,
+      "processes": 15,
+      "privateMB": 961.5,
+      "workingSetMB": 1022.9,
+      "uiPrivateMB": 106.6,
+      "cpuPercent": 1.18,
+      "uiCpuPercent": 0.106
+    },
+    {
+      "minute": 52,
+      "tabs": 4,
+      "processes": 12,
+      "privateMB": 799.4,
+      "workingSetMB": 826.7,
+      "uiPrivateMB": 107.1,
+      "cpuPercent": 0.931,
+      "uiCpuPercent": 0.128
+    },
+    {
+      "minute": 54.1,
+      "tabs": 6,
+      "processes": 13,
+      "privateMB": 822.8,
+      "workingSetMB": 840.1,
+      "uiPrivateMB": 107.5,
+      "cpuPercent": 1.026,
+      "uiCpuPercent": 0.095
+    },
+    {
+      "minute": 56,
+      "tabs": 8,
+      "processes": 15,
+      "privateMB": 976.7,
+      "workingSetMB": 921,
+      "uiPrivateMB": 106.7,
+      "cpuPercent": 1.022,
+      "uiCpuPercent": 0.22
+    },
+    {
+      "minute": 58.1,
+      "tabs": 8,
+      "processes": 15,
+      "privateMB": 955.4,
+      "workingSetMB": 895.4,
+      "uiPrivateMB": 106.7,
+      "cpuPercent": 0.89,
+      "uiCpuPercent": 0.149
+    }
+  ],
+  "durationSeconds": 3619,
+  "label": "v030",
+  "machine": "4 logical CPUs, Microsoft Windows NT 10.0.19045.0",
+  "finished": "2026-12-04T16:58:20"
+}

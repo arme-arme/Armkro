@@ -1,0 +1,43 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+dist/
+
+# Android signing key and its password (kept in %USERPROFILE%\.armchro-signing, never in the repository)
+*.keystore
+*.jks
+keystore-password.txt
+key-password.txt
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+*.binlog
+
+# End-to-end test build of the app (contains the test automation channel; never ship)
+tests/.e2e-app/
+tests/.e2e-probe/
+
+# Local data that must never be committed
+*.db
+*.db-wal
+*.db-shm
+*.log
+local-data/
+
+# Private notes for Claude (home network, devices): kept on the user's PC only
+CLAUDE.local.md
+
+# Other signing material and secrets that must never be committed
+*.pfx
+*.p12
+*.snk
+*.pem
+*.key
+.env
+.env.*
+.armchro-signing/

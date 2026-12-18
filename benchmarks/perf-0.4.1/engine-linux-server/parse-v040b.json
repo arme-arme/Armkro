@@ -1,0 +1,77 @@
+{
+  "coreDll": "core040/Armchro.Core.dll",
+  "networkRules": 299848,
+  "cosmeticRules": 24178,
+  "repeats": 5,
+  "uncachedBuild": {
+    "ms": 993,
+    "msAll": [
+      1049,
+      1107,
+      992,
+      993,
+      967
+    ],
+    "allocatedMB": 381.7,
+    "gen0": 55,
+    "gen1": 16,
+    "gen2": 1,
+    "gcPauseMs": 296.6
+  },
+  "cacheWrite": {
+    "ms": 98,
+    "msAll": [
+      107,
+      101,
+      98,
+      97,
+      97
+    ],
+    "allocatedMB": 0,
+    "gen0": 0,
+    "gen1": 0,
+    "gen2": 0,
+    "gcPauseMs": 0
+  },
+  "cachedLoad": {
+    "ms": 343,
+    "msAll": [
+      445,
+      340,
+      340,
+      406,
+      343
+    ],
+    "allocatedMB": 81.4,
+    "gen0": 4,
+    "gen1": 2,
+    "gen2": 0,
+    "gcPauseMs": 59.3
+  },
+  "uncachedEngineRetainedMB": 31.8,
+  "cachedEngineRetainedMB": 28.9,
+  "cacheFileKB": 0,
+  "uncachedAllocationsByType": {
+    "sampledSmallMB": 301.5,
+    "sampledLargeObjectHeapMB": 82.1,
+    "sampledPinnedMB": 0,
+    "topTypesMB": {
+      "System.String": 255.1,
+      "System.Byte[]": 33.4,
+      "Rule[]": 25.9,
+      "Armchro.Core.Privacy.NetworkFilter": 17.6,
+      "System.String[]": 15.6,
+      "Entry[System.String,Armchro.Core.Privacy.FilterEngine\u002BHostEntry][]": 9.3,
+      "System.Char[]": 8,
+      "System.Int32[]": 6.4,
+      "System.Collections.Generic.KeyValuePair\u00602[System.String,Armchro.Core.Privacy.FilterEngine\u002BHostEntry][]": 2.5,
+      "System.ValueTuple\u00602[System.Int32,System.String][]": 2,
+      "Armchro.Core.Privacy.CosmeticRule": 1.3,
+      "Armchro.Core.Privacy.NetworkFilter[]": 1,
+      "MoreEventInfo": 1,
+      "System.Collections.Generic.List\u00601[System.String]": 0.9,
+      "System.Object[]": 0.7
+    }
+  },
+  "machine": "4 logical CPUs, Debian GNU/Linux 13 (trixie), .NET 10.0.15"
+}
