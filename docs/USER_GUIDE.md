@@ -49,8 +49,16 @@ site data. To use several Google accounts without them mixing, create one profil
 3. Switch with the profile button; each profile keeps its own windows and stays signed in.
 
 Manage, rename or delete profiles in **Settings → Profiles** or the profile button → **Manage profiles**.
-Deleting a profile permanently removes all of its data from the PC. Turn on **Show the profile picker when
-Armchro starts** to choose a profile every time.
+Deleting a profile permanently removes all of its data from the PC.
+
+**Who's using Armchro?** shows every profile as a card: click one to open it, **Add** to create one, and **⋯** on a
+card to change its name, picture or colour, or to delete it. It appears when Armchro starts as soon as you have a second
+profile; the **Show on startup** switch in that window (or **Settings → Profiles**) turns that off. You can also open it
+from the profile button. A link opened from another program skips it and opens in the profile you used last.
+
+Profiles exist only on this PC and have no password, so you cannot be locked out of one, but anyone who uses your
+Windows account can open them. A site you sign in to stays signed in until you sign out, its cookies are deleted, or the
+site ends the sign-in itself (for example after a password change).
 
 **Private windows** (Ctrl+Shift+N) use the current profile's settings but keep no history, and their
 cookies and site data are deleted when the last private window of that profile closes.

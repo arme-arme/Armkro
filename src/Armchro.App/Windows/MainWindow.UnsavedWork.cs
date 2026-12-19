@@ -199,6 +199,9 @@ public partial class MainWindow
     /// <summary>Window and application closing: check every tab once, then close for real.</summary>
     private async void CloseAfterTypedTextCheck()
     {
+        // Called from the Closing event. With no page loaded yet the check finishes at once, and closing a window from
+        // inside its own Closing event fails (the window stayed open): let that event end first.
+        await System.Windows.Threading.Dispatcher.Yield();
         if (await ConfirmDiscardTypedTextAsync(Tabs.ToList(), "close this window", "Close window"))
         {
             _unsavedWorkChecked = true;

@@ -865,8 +865,9 @@ public partial class MainWindow
     private void UpdateProfileButton()
     {
         var profile = Context.Info;
-        ProfileAvatar.Background = new HexToBrushConverter().Convert(profile.Color, typeof(Brush), null!, System.Globalization.CultureInfo.InvariantCulture) as Brush;
-        ProfileInitials.Text = profile.Initials;
+        var picture = Infrastructure.ProfileAvatar.LoadPicture(profile);
+        ProfileAvatar.Background = Infrastructure.ProfileAvatar.Background(profile, picture);
+        ProfileInitials.Text = picture is null ? profile.Initials : string.Empty;
         ProfileButton.ToolTip = IsPrivate ? $"{profile.Name} (private window)" : profile.Name;
     }
 
@@ -902,6 +903,13 @@ public partial class MainWindow
                 App.Services.SwitchToProfile(created);
             }
         }));
+        panel.Children.Add(MenuRow(Glyphs.Person, "Who's using Armchro?", () =>
+        {
+            if (ProfilePickerWindow.Choose(this) is { } chosen)
+            {
+                App.Services.SwitchToProfile(chosen);
+            }
+        }));
         panel.Children.Add(MenuRow(Glyphs.People, "Manage profiles", OpenProfileManager));
     }
 
@@ -910,15 +918,8 @@ public partial class MainWindow
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var avatar = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(15),
-            Background = new HexToBrushConverter().Convert(profile.Color, typeof(Brush), null!, System.Globalization.CultureInfo.InvariantCulture) as Brush,
-            Child = new TextBlock { Text = profile.Initials, Foreground = Brushes.Black, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            Margin = new Thickness(0, 0, 10, 0),
-        };
+        var avatar = Infrastructure.ProfileAvatar.Create(profile, 30);
+        avatar.Margin = new Thickness(0, 0, 10, 0);
         grid.Children.Add(avatar);
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = profile.Name, FontWeight = FontWeights.SemiBold });

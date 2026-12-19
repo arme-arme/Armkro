@@ -6,6 +6,22 @@ Not released. Goal: remove 0.4.0's one regression (the window appeared about 10%
 data folder and after an update, when the filter lists have to be parsed) without giving up any 0.4.0 improvement,
 security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md](docs/PERFORMANCE_0.4.1.md).
 
+- **"Who's using Armchro?" (Windows).** The plain startup list is now a window with a card per profile: open, add, edit,
+  delete, and a "Show on startup" switch. It is also in the profile menu. Profiles can have a picture: any image Windows
+  can read, saved as a 256-pixel square without the photo's location or camera data, inside the profile's own folder.
+  - It turns itself on when a second profile is added. Links opened from another program skip it.
+  - Starting Armchro again while the picker is open brings it to the front, and a link waits for the choice (closing the picker
+    opens it in the last used profile). Before, the
+    second start could not reach the first one and would have run on the same data folder.
+  - Closing the picker without a choice no longer forgets that Armchro had crashed before, so the tabs are still restored.
+  - End-to-end tested: a lasting sign-in cookie is still there after restarts and is not visible in another profile.
+  - Startup with the picker off, against the build before it (three rounds each on the 2-core laptop, 2026-12-19): window
+    1188 → 1166 ms on a normal start and 1315 → 1277 ms on a first start, memory 66 → 65 MB. No cost; the small
+    differences are not claimed as a gain.
+  - End-to-end suite before the last three fixes: 45 of 47. The download panel test passed twice when rerun alone; the
+    known older one (address typed while the first tab is created) failed 1 of 3 reruns. After the fixes only the picker
+    tests and one deletion test were rerun (all pass), not the whole suite.
+- **Fixed: a window closed before its first page existed** showed an error and stayed open.
 - **Filter lists parsed with a quarter of the memory.** Without a compiled cache, the four default lists are now read
   in blocks into one reused buffer, and plain host and host+path rules go straight into the compact stores without a
   string per line or a rule object. 382 → 98 MB allocated, 254 → 62 ms of garbage-collection pauses, about half the

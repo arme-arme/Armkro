@@ -13,6 +13,28 @@ public sealed class ProfileTests : IDisposable
     public ProfileTests() => AppPaths.SetRoot(_root);
 
     [Fact]
+    public void Picture_IsKeptInTheProfilesOwnFolder_AndGoesWithIt()
+    {
+        var store = Path.Combine(_root, "profiles.json");
+        var manager = new ProfileManager(store);
+        var work = manager.Create("Work", "#fff", string.Empty);
+        manager.SetPicture(work.Id, [1, 2, 3]);
+        var path = ProfileManager.PicturePath(work.Id);
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+        Assert.Equal(ProfileManager.DataDirectory(work.Id), Path.GetDirectoryName(path));
+        Assert.True(new ProfileManager(store).Get(work.Id)!.HasPicture);
+
+        manager.SetPicture(work.Id, null);
+        Assert.False(File.Exists(path));
+        Assert.False(new ProfileManager(store).Get(work.Id)!.HasPicture);
+
+        manager.SetPicture(work.Id, [1]);
+        Assert.Empty(manager.Delete(work.Id, attempts: 2, retryDelayMs: 10));
+        Assert.False(File.Exists(path));
+        Assert.Throws<InvalidOperationException>(() => manager.SetPicture(work.Id, [1]));
+    }
+
+    [Fact]
     public void Delete_RemovesTheFolderThenTheEntry()
     {
         var manager = new ProfileManager(Path.Combine(_root, "profiles.json"));

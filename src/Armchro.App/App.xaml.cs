@@ -92,8 +92,11 @@ public partial class App : Application
 #if ARMCHRO_TESTHOOKS
             Testing.StartupTrace.Prewarm();
 #endif
-            Services.Start(arguments);
+
+            // Before Start: while the profile picker is open, a second launch must reach this instance. If it could
+            // not, it would start on the same data folder itself. Requests wait until a profile is open.
             _singleInstance.StartListening(args => Dispatcher.BeginInvoke(() => Services.HandleRemoteArguments(args)));
+            Services.Start(arguments);
 #if ARMCHRO_TESTHOOKS
             Testing.TestHooks.Start();
 #endif

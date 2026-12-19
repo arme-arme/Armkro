@@ -857,11 +857,6 @@ public partial class SettingsWindow : Window
     {
         if (ProfileEditorWindow.Edit(this, App.Services.Profiles, _context.Info))
         {
-            foreach (var window in App.Services.Windows)
-            {
-                window.RefreshProfileUi();
-            }
-
             CurrentProfileText.Text = $"Current profile: {_context.Info.Name}";
         }
     }

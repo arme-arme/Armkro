@@ -27,7 +27,9 @@ public sealed class AppServices
     private readonly List<MainWindow> _windows = new();
     private readonly DispatcherTimer _maintenanceTimer;
     private readonly DispatcherTimer _filterUpdateTimer;
+    private readonly List<string[]> _waitingArguments = new();
     private bool _shuttingDown;
+    private bool _started;
 
     public AppServices(App app)
     {
@@ -247,7 +249,6 @@ public sealed class AppServices
     {
         PurgeDeletedEngineProfiles(); // before the engine starts
         CrashDetected = File.Exists(AppPaths.RunningMarkerFile);
-        File.WriteAllText(AppPaths.RunningMarkerFile, Environment.ProcessId.ToString());
         if (CrashDetected)
         {
             Log.Warn("The previous session did not shut down cleanly; restoring tabs.");
@@ -265,18 +266,27 @@ public sealed class AppServices
         var fullLists = Filters.RebuildAsync(lowPriority: true);
 
         var profile = Profiles.Get(args.ProfileId);
-        if (profile is null && Settings.ShowProfilePickerOnStartup && Profiles.ActiveProfiles.Count > 1 && !args.Private)
+        if (profile is null && Settings.ShowProfilePickerOnStartup && Profiles.ActiveProfiles.Count > 1 && !args.Private && args.Urls.Count == 0)
         {
-            var picker = new ProfilePickerWindow(Profiles);
-            if (picker.ShowDialog() != true || picker.SelectedProfile is null)
+            // Not for links opened from another program: those go to the last used profile without a question.
+#if ARMCHRO_TESTHOOKS
+            Testing.TestHooks.Start(); // the tests operate the picker too
+#endif
+            StartupTimer.Mark("profile picker opened");
+            profile = ProfilePickerWindow.Choose(null);
+            if (profile is null && _waitingArguments.Count == 0)
             {
+                // Closed without a choice. The marker of an earlier crash (if any) stays, so the next start still
+                // restores the tabs.
                 _app.Shutdown();
                 return;
             }
 
-            profile = picker.SelectedProfile;
+            // Closed while a link from another program is waiting: the link opens in the last used profile.
         }
 
+        File.WriteAllText(AppPaths.RunningMarkerFile, Environment.ProcessId.ToString());
+        _started = true;
         profile ??= Profiles.Get(Settings.LastProfileId) ?? Profiles.Default;
         var context = GetContext(profile);
 
@@ -284,7 +294,12 @@ public sealed class AppServices
         // and rejected: on a 2-core laptop it delayed the window by ~0.5 s without a consistent gain.
         _ = context.GetEnvironmentAsync();
         OpenStartupWindows(context, args);
+        foreach (var waiting in _waitingArguments)
+        {
+            HandleRemoteArguments(waiting);
+        }
 
+        _waitingArguments.Clear();
         _maintenanceTimer.Start();
 
         // First run (or lists deleted): nothing to load from disk, so the full lists, including the malware and
@@ -403,6 +418,19 @@ public sealed class AppServices
         return window;
     }
 
+    /// <summary>
+    /// A profile was added. With the second one there is a choice to make, so the picker is shown at startup from then
+    /// on (it has its own switch to turn that off again).
+    /// </summary>
+    public void OnProfileAdded()
+    {
+        if (Profiles.ActiveProfiles.Count == 2)
+        {
+            Settings.ShowProfilePickerOnStartup = true;
+            SaveAppSettings();
+        }
+    }
+
     /// <summary>Activates an open window of the profile, or opens one.</summary>
     public MainWindow SwitchToProfile(ProfileInfo profile)
     {
@@ -445,6 +473,19 @@ public sealed class AppServices
     public void HandleRemoteArguments(string[] raw)
     {
         var args = StartupArguments.Parse(raw);
+        if (!_started)
+        {
+            // The profile picker is open (or Armchro is still starting). Starting it again only brings the picker to
+            // the front; links and other requests are handled once a profile is open.
+            ProfilePickerWindow.Current?.BringToFront();
+            if (args.Urls.Count > 0 || args.Private || args.NewWindow || args.ProfileId is not null)
+            {
+                _waitingArguments.Add(raw);
+            }
+
+            return;
+        }
+
         var context = args.ProfileId is { } id && Profiles.Get(id) is { } p
             ? GetContext(p)
             : LastActiveWindow?.Context ?? _contexts.Values.FirstOrDefault() ?? GetContext(Profiles.Default);
@@ -687,6 +728,11 @@ public sealed class AppServices
 
         SaveAppSettings();
         Filters.Dispose();
+        if (!_started)
+        {
+            return; // no profile was opened: the marker, if there is one, belongs to an earlier crash
+        }
+
         try
         {
             File.Delete(AppPaths.RunningMarkerFile);

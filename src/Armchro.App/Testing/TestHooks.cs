@@ -34,13 +34,17 @@ internal static class TestHooks
         }
     }
 
+    private static bool _started;
+
     public static void Start()
     {
         var pipeName = Environment.GetEnvironmentVariable("ARMCHRO_TEST_PIPE");
-        if (string.IsNullOrWhiteSpace(pipeName))
+        if (string.IsNullOrWhiteSpace(pipeName) || _started)
         {
             return;
         }
+
+        _started = true;
 
         Log.Warn("TEST BUILD: automation pipe enabled (" + pipeName + ").");
         _ = Task.Run(async () =>
@@ -116,6 +120,53 @@ internal static class TestHooks
                     ["jitMs"] = Math.Round(System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds, 1),
                     ["windowXamlMs"] = new JsonArray(WindowXamlMs.Select(ms => (JsonNode)ms).ToArray()),
                 };
+            }
+
+            case "picker": // the open profile picker, or null
+                return ProfilePickerWindow.Current is null ? null : new JsonObject
+                {
+                    ["profiles"] = new JsonArray(App.Services.Profiles.ActiveProfiles.Select(p => (JsonNode)p.Id).ToArray()),
+                    ["showOnStartup"] = App.Services.Settings.ShowProfilePickerOnStartup,
+                    ["handle"] = new System.Windows.Interop.WindowInteropHelper(ProfilePickerWindow.Current).Handle.ToInt64(),
+                };
+            case "picker-show": // from a window's profile menu; modal, so not awaited
+            {
+                var from = Window(request);
+                _ = Application.Current.Dispatcher.BeginInvoke(() =>
+                {
+                    if (ProfilePickerWindow.Choose(from) is { } chosen)
+                    {
+                        App.Services.SwitchToProfile(chosen);
+                    }
+                });
+                return null;
+            }
+
+            case "picker-open":
+                ProfilePickerWindow.Current!.Open(App.Services.Profiles.Get(request["profile"]!.GetValue<string>())!);
+                return null;
+            case "picker-delete":
+                await ProfilePickerWindow.Current!.DeleteAsync(App.Services.Profiles.Get(request["profile"]!.GetValue<string>())!);
+                return null;
+            case "picker-startup":
+                ProfilePickerWindow.Current!.SetShowOnStartup(request["show"]!.GetValue<bool>());
+                return null;
+            case "picker-menu-escape":
+                ProfilePickerWindow.Current!.TestEscapeInCardMenu();
+                return null;
+            case "picker-close":
+                ProfilePickerWindow.Current!.Close();
+                return null;
+            case "profile-picture":
+            {
+                var id = request["profile"]!.GetValue<string>();
+                App.Services.Profiles.SetPicture(id, request["file"]?.GetValue<string>() is { } file ? ProfileAvatar.Import(file) : null);
+                foreach (var window in App.Services.Windows)
+                {
+                    window.RefreshProfileUi();
+                }
+
+                return null;
             }
 
             case "ui-perf":

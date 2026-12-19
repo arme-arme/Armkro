@@ -16,6 +16,9 @@ public sealed class ProfileInfo
 
     public DateTime Created { get; set; } = DateTime.Now;
 
+    /// <summary>The profile has a picture (<see cref="ProfileManager.PicturePath"/>, in its own folder) instead of the icon.</summary>
+    public bool HasPicture { get; set; }
+
     /// <summary>
     /// Set when deletion was requested but some files could not be removed yet (they were in use). Such a
     /// profile cannot be opened; its remaining files are deleted at the next start, before anything opens them.
@@ -75,6 +78,12 @@ public sealed class ProfileManager
     /// <summary>The folder holding a profile's database, settings, session and backups.</summary>
     public static string DataDirectory(string id) => Path.Combine(AppPaths.ProfilesDir, id);
 
+    /// <summary>
+    /// The profile's picture. A fixed name inside the profile's own folder: it is deleted with the profile, and an
+    /// edited profiles.json cannot point it at another file.
+    /// </summary>
+    public static string PicturePath(string id) => Path.Combine(DataDirectory(id), "picture.png");
+
     public string GetDirectory(string id)
     {
         if (!IsSafeId(id))
@@ -118,6 +127,24 @@ public sealed class ProfileManager
 
         profile.Color = string.IsNullOrWhiteSpace(color) ? profile.Color : color;
         profile.Icon = (icon ?? string.Empty).Trim();
+        Save();
+    }
+
+    /// <summary>Sets the profile's picture (an already scaled PNG), or removes it when <paramref name="png"/> is null.</summary>
+    public void SetPicture(string id, byte[]? png)
+    {
+        var profile = Get(id) ?? throw new InvalidOperationException("Profile not found.");
+        var path = Path.Combine(GetDirectory(id), Path.GetFileName(PicturePath(id)));
+        if (png is null)
+        {
+            File.Delete(path);
+        }
+        else
+        {
+            File.WriteAllBytes(path, png);
+        }
+
+        profile.HasPicture = png is not null;
         Save();
     }
 

@@ -227,10 +227,10 @@ public sealed class ArmchroInstance : IAsyncDisposable
         : []);
 
     /// <summary>Saves a picture of Armchro's main window (diagnostics; works while other windows cover it).</summary>
-    public void Screenshot(string path, bool fromScreen = false)
+    public void Screenshot(string path, bool fromScreen = false, long window = 0)
     {
         Process!.Refresh();
-        var handle = Process.MainWindowHandle;
+        var handle = window != 0 ? (IntPtr)window : Process.MainWindowHandle;
         NativeCapture.GetWindowRect(handle, out var r);
         using var bitmap = new System.Drawing.Bitmap(Math.Max(1, r.R - r.L), Math.Max(1, r.B - r.T));
         using (var g = System.Drawing.Graphics.FromImage(bitmap))
