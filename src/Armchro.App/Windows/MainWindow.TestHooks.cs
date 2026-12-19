@@ -29,8 +29,10 @@ public partial class MainWindow
             ["loading"] = t.IsLoading,
             ["audio"] = t.IsPlayingAudio,
             ["blocked"] = t.BlockedCount,
+            ["blockingPaused"] = t.BlockingPausedForSite,
             ["failureReason"] = t.FailureReason,
         }).ToArray()),
+        ["blockingButton"] = BlockingButton.IsVisible ? BlockingButton.ToolTip as string : null,
         ["statusPanel"] = TabStatusPanel.Visibility == System.Windows.Visibility.Visible ? TabStatusTitle.Text + " | " + TabStatusText.Text : null,
         ["orphans"] = new JsonArray(_orphanWebViews.Select(o => (JsonNode)new JsonObject
         {
@@ -211,6 +213,18 @@ public partial class MainWindow
                         ["lastUpdated"] = s.LastUpdated?.ToString("O"),
                     }).ToArray()),
                 };
+            case "click-blocking-button": // pressed through its automation interface, like a click
+            {
+                if (!BlockingButton.IsVisible)
+                {
+                    throw new InvalidOperationException("the blocking button is not shown");
+                }
+
+                var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(BlockingButton);
+                ((System.Windows.Automation.Provider.IInvokeProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)!).Invoke();
+                return true;
+            }
+
             case "suggest":
                 UpdateSuggestions(request["text"]!.GetValue<string>());
                 return true;

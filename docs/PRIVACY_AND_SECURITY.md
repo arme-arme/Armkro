@@ -46,7 +46,10 @@ leave your PC unless you export them.
   element-hiding rules.
 - Page navigations you start are never blocked by ad rules; only the malicious-site lists can stop a page,
   and then with a warning you can read and bypass.
-- Pausing blocking for a site never disables malicious-site protection.
+- Turning blocking off for a site never disables malicious-site protection: the warning page and the blocking of requests
+  to listed malicious hosts do not look at that list (end-to-end tested).
+- Sites switched off in a private window are kept in memory only, never in the settings file, and are forgotten when the
+  profile's last private window closes.
 
 ## Security protections
 

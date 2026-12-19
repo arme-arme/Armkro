@@ -9,6 +9,7 @@ using Armchro.App.Services;
 using Armchro.Core.Data;
 using Armchro.Core.Logging;
 using Armchro.Core.Navigation;
+using Armchro.Core.Performance;
 using Armchro.Core.Privacy;
 using Armchro.Core.Settings;
 using Microsoft.Web.WebView2.Core;
@@ -36,6 +37,7 @@ public partial class MainWindow
         UpdateSiteInfoButton();
         UpdateStar();
         UpdateShield();
+        UpdateBlockingButton();
         UpdateZoomButton();
         UpdateWindowTitle();
     }
@@ -104,6 +106,31 @@ public partial class MainWindow
         ShieldGlyph.Foreground = active ? Dialogs.Brush(this, "AccentBrush") : Dialogs.Brush(this, "TextMutedBrush");
         ShieldCount.Text = tab is { BlockedCount: > 0 } ? tab.BlockedCount.ToString() : string.Empty;
         ShieldCount.Visibility = ShieldCount.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Blocking can be switched per site on web pages, while blocking is on at all.</summary>
+    private bool CanSwitchBlocking(BrowserTab? tab)
+        => tab is { PageHost.Length: > 0, IsInternalPage: false } && Settings.Privacy.BlockingEnabled;
+
+    /// <summary>Not called for every blocked request (that is <see cref="UpdateShield"/>), only when the page or a setting changes.</summary>
+    private void UpdateBlockingButton()
+    {
+        var tab = _activeTab;
+        if (!CanSwitchBlocking(tab) || !Settings.Appearance.ToolbarButtons.Shield)
+        {
+            BlockingButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var site = SitePauses.SiteFor(tab!.PageHost!);
+        var paused = tab.BlockingPausedForSite;
+        BlockingGlyph.Foreground = Dialogs.Brush(this, paused ? "WarningBrush" : "TextMutedBrush");
+        BlockingText.Foreground = BlockingGlyph.Foreground;
+        BlockingText.Visibility = paused ? Visibility.Visible : Visibility.Collapsed;
+        BlockingButton.ToolTip = paused
+            ? $"Ad and tracker blocking is off on {site}. Click to turn it back on."
+            : $"Ad and tracker blocking is on. Click to turn it off on {site}."; // also the screen reader name
+        BlockingButton.Visibility = Visibility.Visible;
     }
 
     private void UpdateInfoBars()
@@ -226,12 +253,14 @@ public partial class MainWindow
 
     public void Reload(bool hard)
     {
-        var tab = _activeTab;
-        if (tab is null)
+        if (_activeTab is { } tab)
         {
-            return;
+            ReloadTab(tab, hard);
         }
+    }
 
+    private void ReloadTab(BrowserTab tab, bool hard)
+    {
         if (tab.WebView.LiveCore() is not { } core)
         {
             tab.Lifecycle = TabLifecycle.NotLoaded;
@@ -829,6 +858,44 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ privacy shield
 
+    private async void Blocking_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeTab is { } tab && CanSwitchBlocking(tab))
+        {
+            await SetBlockingPausedAsync(tab, !tab.BlockingPausedForSite);
+        }
+    }
+
+    /// <summary>
+    /// Turns ad and tracker blocking off or back on for the tab's site and reloads the page to show the result. A page
+    /// that holds text the user typed (or cannot be checked for it) is not reloaded without asking.
+    /// </summary>
+    private async Task SetBlockingPausedAsync(BrowserTab tab, bool paused)
+    {
+        var host = tab.PageHost!;
+        Context.SetBlockingPaused(host, paused, IsPrivate);
+        var work = await DetectUnsavedWorkAsync(tab);
+        if (IsClosing || !Tabs.Contains(tab) || tab.PageHost != host)
+        {
+            return; // closed or on another site meanwhile
+        }
+
+        if (work == UnsavedWork.None)
+        {
+            ReloadTab(tab, hard: false);
+            return;
+        }
+
+        ShowInfoBar($"Ad and tracker blocking is now {(paused ? "off" : "on")} for {SitePauses.SiteFor(host)}. Reload the page to see the change; text you typed on it would be lost.",
+            "Reload", () =>
+            {
+                if (Tabs.Contains(tab))
+                {
+                    ReloadTab(tab, hard: false);
+                }
+            });
+    }
+
     private void Shield_Click(object sender, RoutedEventArgs e)
     {
         BuildShield();
@@ -854,20 +921,15 @@ public partial class MainWindow
         }
         else
         {
-            var site = DomainUtils.GetRegistrableDomain(host);
+            var site = SitePauses.SiteFor(host);
             var toggle = new CheckBox { Content = $"Block ads and trackers on {site}", IsChecked = !tab.BlockingPausedForSite };
-            toggle.Click += (_, _) =>
+            toggle.Click += async (_, _) =>
             {
-                var list = Settings.Privacy.AllowlistedSites;
-                list.RemoveAll(s => DomainUtils.HostMatchesDomain(host, s));
-                if (toggle.IsChecked != true)
-                {
-                    list.Add(site);
-                }
-
-                Context.SaveSettings();
                 ShieldPopup.IsOpen = false;
-                Reload(false);
+                if (tab.PageHost == host)
+                {
+                    await SetBlockingPausedAsync(tab, toggle.IsChecked != true);
+                }
             };
             panel.Children.Add(toggle);
             var summary = tab.BlockedCount == 0

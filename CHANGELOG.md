@@ -6,6 +6,22 @@ Not released. Goal: remove 0.4.0's one regression (the window appeared about 10%
 data folder and after an update, when the filter lists have to be parsed) without giving up any 0.4.0 improvement,
 security or filtering. Details and every measurement: [docs/PERFORMANCE_0.4.1.md](docs/PERFORMANCE_0.4.1.md).
 
+- **One click turns blocking off for a site (Windows).** A power button in the address bar, left of the shield, turns ad and
+  tracker blocking off for the current site and reloads the page; it then shows "Off" in the warning colour, and a second
+  click turns blocking back on. It is remembered per site (with its subdomains) and per profile. The checkbox in the
+  shield panel did the same in two clicks and is still there.
+  - Protection from dangerous sites does not change: end-to-end tested that, with blocking off, a listed malicious host is
+    still never contacted and opening it still shows the warning page.
+  - **Fixed: a site switched off in a private window was written to the settings file.** It is now kept in memory, applies
+    to private windows only, and is forgotten when the last one closes.
+  - **Fixed: switching reloaded the page even when it held typed text.** Armchro now leaves the page alone and offers a
+    Reload button instead.
+  - The engine's own tracking prevention (Settings) can only be set for all sites, so it stays on where blocking is off.
+  - Checked by hand on youtube.com: the built-in ad script is gone on the first reload after switching off and back on
+    the first reload after switching on.
+  - Tests: 322/322 unit and 50/50 end-to-end (the full suite, on this code). Startup against the build before it (three
+    alternating rounds on the 2-core laptop, 2026-12-19): window 1241 → 1190 ms on a normal start and 1354 → 1317 ms on a
+    first start, memory 65 MB in both. No cost; the small differences are not claimed as a gain.
 - **"Who's using Armchro?" (Windows).** The plain startup list is now a window with a card per profile: open, add, edit,
   delete, and a "Show on startup" switch. It is also in the profile menu. Profiles can have a picture: any image Windows
   can read, saved as a 256-pixel square without the photo's location or camera data, inside the profile's own folder.

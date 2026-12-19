@@ -776,6 +776,7 @@ public partial class MainWindow
             {
                 UpdateSiteInfoButton();
                 UpdateShield();
+                UpdateBlockingButton();
             }
         };
         core.DOMContentLoaded += (_, _) => { using var perf = UiPerf.Measure("engine: DOMContentLoaded (element hiding)"); InjectCosmeticFilters(tab, core); };

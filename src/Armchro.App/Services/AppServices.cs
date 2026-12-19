@@ -464,6 +464,11 @@ public sealed class AppServices
             window.Context.SaveSession();
         }
 
+        if (window.IsPrivate && !window.Context.Windows.Any(w => w.IsPrivate))
+        {
+            window.Context.ForgetPrivatePauses();
+        }
+
         if (_windows.Count == 0 && !_shuttingDown)
         {
             _app.Shutdown();

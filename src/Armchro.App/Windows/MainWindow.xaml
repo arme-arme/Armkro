@@ -296,6 +296,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Button x:Name="SiteInfoButton" Style="{StaticResource IconButton}" Content="&#xE946;" FontSize="13" Margin="4,0,0,0"
                                     Width="28" Height="26" Click="SiteInfo_Click" ToolTip="View site information" />
@@ -309,7 +310,16 @@
                             <Button x:Name="ZoomButton" Grid.Column="2" Style="{StaticResource IconButton}" Width="Auto" Padding="8,0" Height="26"
                                     FontFamily="{DynamicResource UiFont}" FontSize="{DynamicResource UiFontSizeSmall}" Click="ZoomReset_Click"
                                     ToolTip="Reset zoom (Ctrl+0)" Visibility="Collapsed" />
-                            <Button x:Name="ShieldButton" Grid.Column="3" Style="{StaticResource IconButton}" Width="Auto" MinWidth="28" Height="26" Click="Shield_Click"
+                            <!-- One click turns ad and tracker blocking off or back on for this site (text and colour: UpdateBlockingButton). -->
+                            <Button x:Name="BlockingButton" Grid.Column="3" Style="{StaticResource IconButton}" Width="Auto" MinWidth="28" Height="26" Click="Blocking_Click"
+                                    Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Margin="6,0">
+                                    <TextBlock x:Name="BlockingGlyph" Text="&#xE7E8;" FontFamily="{DynamicResource IconFont}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="BlockingText" Text="Off" FontFamily="{DynamicResource UiFont}" FontSize="{DynamicResource UiFontSizeSmall}" Margin="5,0,0,0"
+                                               VerticalAlignment="Center" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ShieldButton" Grid.Column="4" Style="{StaticResource IconButton}" Width="Auto" MinWidth="28" Height="26" Click="Shield_Click"
                                     ToolTip="Privacy protection for this site">
                                 <StackPanel Orientation="Horizontal" Margin="6,0">
                                     <TextBlock x:Name="ShieldGlyph" Text="&#xEA18;" FontFamily="{DynamicResource IconFont}" FontSize="13" VerticalAlignment="Center" />
@@ -317,7 +327,7 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="StarButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE734;" FontSize="14" Width="30" Height="26"
+                            <Button x:Name="StarButton" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE734;" FontSize="14" Width="30" Height="26"
                                     Margin="0,0,4,0" Click="Star_Click" ToolTip="Bookmark this page (Ctrl+D)" />
                         </Grid>
                     </Border>

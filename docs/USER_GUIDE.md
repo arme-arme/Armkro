@@ -10,8 +10,9 @@
   Start with `?` to force a search. Shift+Delete removes a highlighted history suggestion.
 - **Site information** (icon left of the address): connection security, certificate details, permissions
   for the site, delete the site's cookies and data.
-- **Shield** (right side of the address bar): number of blocked requests on the page; turn blocking off
-  for the site.
+- **Blocking button** (power symbol in the address bar, left of the shield): one click turns ad and tracker blocking
+  off for the current site and reloads the page; it then shows "Off" in the warning colour. Click again to turn it back on.
+- **Shield** (right side of the address bar): number of blocked requests on the page, by type.
 - **Star**: bookmark the page (Ctrl+D) and choose its name and folder.
 - **Right side**: downloads, bookmarks, history, performance manager (optional), sidebar, profile, menu (⋯).
 
@@ -83,8 +84,11 @@ cookies and site data are deleted when the last private window of that profile c
 
 - Ads and trackers are blocked by default with EasyList, EasyPrivacy and Armchro's built-in lists.
   Lists update automatically every 4 days (Settings → Privacy → Update lists now to force it).
-- If a site misbehaves, click the shield and turn blocking off for that site. Protection against
-  dangerous (malware / phishing) sites stays on even then.
+- If a site misbehaves, click the power symbol in the address bar to turn blocking off for that site. Armchro remembers it
+  for the site (with its subdomains) in this profile; the list is in **Settings → Privacy**. In a private window the
+  change is only kept until the last private window closes. If you typed something on the page, Armchro asks before
+  reloading it. Protection against dangerous (malware / phishing) sites stays on even then, and so does the browser
+  engine's own tracking prevention (below), which can only be set for all sites.
 - Add your own rules in **Settings → Privacy → Custom rules** (Adblock Plus syntax), or add more lists by URL.
 - **Tracking prevention** (Off / Basic / Balanced / Strict) is the browser engine's own protection; Strict
   also blocks most third-party tracking cookies.

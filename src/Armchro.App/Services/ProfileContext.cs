@@ -158,6 +158,32 @@ public sealed class ProfileContext : IDisposable
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private readonly PrivateSitePauses _privatePauses = new();
+
+    /// <summary>Sites where ad and tracker blocking is turned off, in this profile's normal or private windows.</summary>
+    public IEnumerable<string> PausedSites(bool isPrivate)
+        => isPrivate ? _privatePauses.Apply(Settings.Privacy.AllowlistedSites) : Settings.Privacy.AllowlistedSites;
+
+    /// <summary>
+    /// Turns ad and tracker blocking off or back on for the site of <paramref name="host"/>. Saved with the profile;
+    /// a change made in a private window is never written to disk and only applies to private windows.
+    /// </summary>
+    public void SetBlockingPaused(string host, bool paused, bool isPrivate)
+    {
+        if (isPrivate)
+        {
+            _privatePauses.Set(Settings.Privacy.AllowlistedSites, host, paused);
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        SitePauses.Set(Settings.Privacy.AllowlistedSites, host, paused);
+        SaveSettings();
+    }
+
+    /// <summary>Called when the last private window of this profile has closed.</summary>
+    public void ForgetPrivatePauses() => _privatePauses.Clear();
+
     public void ReplaceSettings(BrowserSettings settings)
     {
         Settings = settings.Normalize();

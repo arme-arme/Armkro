@@ -24,6 +24,8 @@ public sealed class ContentBlocker
 
     public PrivacyStats Stats => _isPrivate ? _context.PrivateStats : _context.Stats;
 
+    private IEnumerable<string> PausedSites => _context.PausedSites(_isPrivate);
+
     public event Action<BrowserTab, BlockedRequest>? Blocked;
 
     public CategoryMask MaskFor(BrowserTab tab)
@@ -62,7 +64,7 @@ public sealed class ContentBlocker
     public void OnPageCommitted(BrowserTab tab, string url)
     {
         tab.PageHost = DomainUtils.GetHost(url);
-        tab.BlockingPausedForSite = DomainUtils.SiteListContains(_context.Settings.Privacy.AllowlistedSites, tab.PageHost);
+        tab.BlockingPausedForSite = DomainUtils.SiteListContains(PausedSites, tab.PageHost);
         tab.PageExceptions = _context.Filters.Engine.GetPageExceptions(url) | _context.CustomEngine.GetPageExceptions(url);
     }
 
@@ -187,7 +189,7 @@ public sealed class ContentBlocker
 
             var firstParty = HeaderHost(request, "Referer") ?? HeaderHost(request, "Origin");
             var mask = privacy.BlockMalicious ? CategoryMask.Malicious : CategoryMask.None;
-            if (privacy.BlockingEnabled && !DomainUtils.SiteListContains(privacy.AllowlistedSites, firstParty))
+            if (privacy.BlockingEnabled && !DomainUtils.SiteListContains(PausedSites, firstParty))
             {
                 mask |= (privacy.BlockAds ? CategoryMask.Ads : CategoryMask.None) | (privacy.BlockTrackers ? CategoryMask.Trackers : CategoryMask.None)
                         | (privacy.BlockAnnoyances ? CategoryMask.Annoyances : CategoryMask.None) | CategoryMask.Custom;
@@ -264,7 +266,7 @@ public sealed class ContentBlocker
             return null;
         }
 
-        var paused = p.AllowlistedSites.Concat(YouTubeAds.Hosts.Where(h =>
+        var paused = PausedSites.Concat(YouTubeAds.Hosts.Where(h =>
             ((_context.Filters.Engine.GetPageExceptions("https://" + h + "/") | _context.CustomEngine.GetPageExceptions("https://" + h + "/")) & PageExceptionFlags.Document) != 0));
         return YouTubeAds.BuildScript(paused);
     }
