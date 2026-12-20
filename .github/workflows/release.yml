@@ -1,0 +1,116 @@
+name: Release build
+
+# Builds the Windows program and installer from the checked-in sources, for a release. Started by hand (Actions,
+# "Release build", Run workflow) so that every build is a deliberate one.
+#
+# Code signing (SignPath Foundation, free for open-source projects) is prepared but off: it runs only once the
+# repository variables SIGNPATH_ORGANIZATION_ID and SIGNPATH_PROJECT_SLUG and the secret SIGNPATH_API_TOKEN exist.
+# SignPath signs what this workflow built, after a maintainer approves each request on signpath.io.
+#
+# Not done here, on purpose: the automatic-update description (armkro-win-x64.update.json) is signed on the
+# maintainer's PC with a key that cannot leave it (tools/sign-update.ps1), and the Android APK is signed on that
+# PC too. The GitHub release is made there from these artifacts (docs/BUILD.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Unit tests
+        run: dotnet test tests/Armkro.Tests -c Release
+
+      - name: Publish Armkro.exe (self-contained, no test hooks)
+        shell: pwsh
+        run: |
+          $buildNumber = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmm')
+          dotnet publish src/Armkro.App -c Release -r win-x64 --self-contained true -o out/program --nologo `
+            -p:ArmkroTestHooks=false "-p:ArmkroBuildNumber=$buildNumber" "-p:SourceRevisionId=git.$($env:GITHUB_SHA.Substring(0, 12))"
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-release.ps1 -Exe out/program/Armkro.exe
+          if ($LASTEXITCODE -ne 0) { throw 'The release executable contains test automation code.' }
+          Get-ChildItem out/program -Exclude Armkro.exe | Remove-Item -Recurse -Force
+
+      - name: Upload the unsigned program
+        id: unsigned-program
+        uses: actions/upload-artifact@v7
+        with:
+          name: armkro-program-unsigned
+          path: out/program/Armkro.exe
+          if-no-files-found: error
+
+      - name: Sign the program (SignPath)
+        if: env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.unsigned-program.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: out/program
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version=7.1.1 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed.' }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1 -PublishDir out/program -Iscc $iscc
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+          New-Item -ItemType Directory -Force out/installer | Out-Null
+          Move-Item dist/Armkro-Setup-*.exe out/installer/
+
+      - name: Upload the unsigned installer
+        id: unsigned-installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: armkro-installer-unsigned
+          path: out/installer/Armkro-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Sign the installer (SignPath)
+        if: env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: out/installer
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: armkro-windows-release
+          path: |
+            out/program/Armkro.exe
+            out/installer/Armkro-Setup-*.exe
+          if-no-files-found: error

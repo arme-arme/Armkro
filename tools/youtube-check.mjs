@@ -1,4 +1,4 @@
-// Headless check of YouTube playback with Armchro's built-in YouTube script, in Microsoft Edge (same engine as the
+// Headless check of YouTube playback with Armkro's built-in YouTube script, in Microsoft Edge (same engine as the
 // WebView2 Runtime) or else Google Chrome. Always headless: opens no window. Uses a throwaway profile (signed out) and
 // deletes it afterwards. Headless players often stay paused after a reload, so it shows what the script does, not
 // whether a video keeps playing.
@@ -23,16 +23,16 @@ for (let i = 2; i < process.argv.length - 1; i += 2) opt[process.argv[i].replace
 if (!existsSync(opt.edge)) throw new Error('No Chromium browser found; pass --edge <path to msedge.exe or chrome.exe>');
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function armchroScript() {
+function armkroScript() {
   if (opt.mode === 'none') return null;
   if (opt.mode.startsWith('file:')) return readFileSync(opt.mode.slice(5), 'utf8');
-  const cs = readFileSync(join(repo, 'src/Armchro.Core/Privacy/YouTubeAds.cs'), 'utf8');
+  const cs = readFileSync(join(repo, 'src/Armkro.Core/Privacy/YouTubeAds.cs'), 'utf8');
   const m = cs.match(/ScriptTemplate = """\r?\n([\s\S]*?)\r?\n\s*""";/);
   const hosts = "['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com','www.youtube-nocookie.com']";
   return m[1].split(/\r?\n/).map(l => l.replace(/^ {8}/, '')).join('\n').replaceAll('__HOSTS__', hosts).replaceAll('__PAUSED__', '[]');
 }
 
-// Diagnostics only (not part of Armchro): reports snackbars and player events to the console.
+// Diagnostics only (not part of Armkro): reports snackbars and player events to the console.
 const probe = `(()=>{if(location.hostname!=='www.youtube.com'||window.top!==window)return;
   const seen=new WeakSet();
   new MutationObserver(()=>{for(const e of document.querySelectorAll('snackbar-container,tp-yt-paper-toast#toast')){
@@ -43,7 +43,7 @@ const probe = `(()=>{if(location.hostname!=='www.youtube.com'||window.top!==wind
 })();`;
 
 const port = 9300 + Math.floor(Math.random() * 500);
-const profile = mkdtempSync(join(tmpdir(), 'armchro-ytcheck-'));
+const profile = mkdtempSync(join(tmpdir(), 'armkro-ytcheck-'));
 const proc = spawn(opt.edge, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--headless=new', '--mute-audio',
   '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
 
@@ -78,7 +78,7 @@ function onEvent(m) {
     if (holding) { held.push(m.params.requestId); } else { send('Fetch.continueRequest', { requestId: m.params.requestId }); }
   } else if (m.method === 'Runtime.consoleAPICalled') {
     const text = m.params.args.map(a => a.value ?? a.description ?? '').join(' ');
-    if (/^\[(probe|armchro)\]/.test(text)) console.log(stamp(), text);
+    if (/^\[(probe|armkro)\]/.test(text)) console.log(stamp(), text);
   } else if (m.method === 'Page.frameNavigated' && !m.params.frame.parentId) {
     console.log(stamp(), 'navigated', m.params.frame.url.slice(0, 120));
   } else if (m.method === 'Network.requestWillBeSent' && /\/youtubei\/v1\/player\?/.test(m.params.request.url)) {
@@ -106,7 +106,7 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   if (holding) await send('Fetch.enable', { patterns: [{ urlPattern: '*googlevideo.com/videoplayback*', requestStage: 'Request' }] });
-  const script = armchroScript();
+  const script = armkroScript();
   if (script) await send('Page.addScriptToEvaluateOnNewDocument', { source: script });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: probe });
   tNav = Date.now();

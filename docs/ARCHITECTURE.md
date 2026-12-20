@@ -1,11 +1,11 @@
 # Architecture
 
-Armchro is a WPF shell around Microsoft Edge WebView2. WebView2 provides the Chromium engine (rendering,
-JavaScript, networking, sandboxing, site isolation, SmartScreen); Armchro provides the browser around it:
+Armkro is a WPF shell around Microsoft Edge WebView2. WebView2 provides the Chromium engine (rendering,
+JavaScript, networking, sandboxing, site isolation, SmartScreen); Armkro provides the browser around it:
 tabs, profiles, storage, blocking, security UI and customization.
 
 ```
-┌──────────────────────────── Armchro.App (WPF) ────────────────────────────┐
+┌──────────────────────────── Armkro.App (WPF) ────────────────────────────┐
 │ App / AppServices ── single instance, startup, window registry, timers    │
 │ ProfileContext ───── one per open profile: settings, DB, engine, stats    │
 │ MainWindow ───────── tab strip, toolbar, address bar, panels              │
@@ -18,7 +18,7 @@ tabs, profiles, storage, blocking, security UI and customization.
 │ Internal pages ───── newtab / warning (embedded HTML, private host)       │
 └──────────────────────────────────┬────────────────────────────────────────┘
                                    │ uses
-┌──────────────────────── Armchro.Core (no UI) ─────────────────────────────┐
+┌──────────────────────── Armkro.Core (no UI) ─────────────────────────────┐
 │ Settings: BrowserSettings, AppSettings, JsonStore, SearchEngines, Backup  │
 │ Profiles: ProfileManager                Sessions: SessionStore            │
 │ Data: ProfileDatabase (SQLite) + History, Bookmarks, Downloads,           │
@@ -33,7 +33,7 @@ tabs, profiles, storage, blocking, security UI and customization.
 
 ### Android app (0.4.0)
 
-`src/Armchro.Android` is a second shell around the same `Armchro.Core` (which targets both `net10.0-windows`
+`src/Armkro.Android` is a second shell around the same `Armkro.Core` (which targets both `net10.0-windows`
 and `net10.0`). It is a single Android activity built from code, without XML layouts or AndroidX libraries:
 
 | File | Role |
@@ -68,10 +68,10 @@ The modules named in the original specification map to code as follows:
 ## Profiles and isolation
 
 All profiles share one WebView2 environment (one Chromium browser process tree) whose user data folder is
-`Engine/`. Each Armchro profile gets its own **engine profile** in it: every web view of a profile is
+`Engine/`. Each Armkro profile gets its own **engine profile** in it: every web view of a profile is
 created with `CoreWebView2ControllerOptions.ProfileName = <profile id>`, which Chromium stores in
 `Engine/EBWebView/WV2Profile_<id>/`. Cookies, local storage, IndexedDB, cache, service workers, permissions
-and saved passwords are kept per engine profile, so they are never shared between Armchro profiles.
+and saved passwords are kept per engine profile, so they are never shared between Armkro profiles.
 `AllowSingleSignOnUsingOSPrimaryAccount` is off, so Windows accounts are not signed in automatically.
 (0.1.0 used a separate environment per profile; sharing it saves ~170 MB and 5 processes per additional
 open profile, see [PERFORMANCE.md](PERFORMANCE.md).)
@@ -107,9 +107,9 @@ statistics or permissions.
 ## Typed text (unsaved work)
 
 Every document (main frame and iframes) gets a small document-start script that counts trusted `input`
-events. Before a tab is closed, unloaded by hand, or its window or Armchro is closed, `DetectUnsavedWorkAsync`
+events. Before a tab is closed, unloaded by hand, or its window or Armkro is closed, `DetectUnsavedWorkAsync`
 asks the page and each tracked frame (`CoreWebView2Frame.ExecuteScriptAsync`) whether a field still differs
-from its original value or an editor holds text, after the user typed. If so, Armchro asks before discarding
+from its original value or an editor holds text, after the user typed. If so, Armkro asks before discarding
 it. Automatic unloading (timer, memory pressure; rules in `Core/Performance/TabLifecyclePolicy`) skips such
 tabs and tabs that cannot be checked. A sleeping tab is judged by the check taken right before it slept.
 
@@ -120,7 +120,7 @@ tabs and tabs that cannot be checked. A sleeping tab is judged by the check take
 2. `AppServices.Start`: loads the small built-in filter lists, starts loading the full filter lists on a
    low-priority thread, opens the profile (database integrity scan only after an unclean shutdown), starts
    creating the shared WebView2 environment, and opens the main window. The full lists come from the compiled
-   cache (about 0.2 s). Without a usable cache (the first start of a data folder, or after an Armchro update) they
+   cache (about 0.2 s). Without a usable cache (the first start of a data folder, or after an Armkro update) they
    are parsed instead. That parse allocates about 350 MB of short-lived objects, and its garbage collections
    sometimes stall the window. Parsing only after the window is shown was measured and rejected, because sites
    opened right after the start then loaded later (see docs/PERFORMANCE_0.4.0.md).
@@ -179,7 +179,7 @@ text: 183 ms instead of 720 ms, and 62 MB allocated instead of 362 MB.
 - The file is written on a low-priority thread after the new engine is already in use (`FilterListManager`), so
   pages waiting for the full lists on a first start are not delayed by it. Writes are serialized, and a write is
   skipped if a newer engine has been built meanwhile.
-- The cache is used only when its SHA-256 key matches: the exact `Armchro.Core` build (module version id), the
+- The cache is used only when its SHA-256 key matches: the exact `Armkro.Core` build (module version id), the
   format, and for every enabled list, in order, its name, category and the SHA-256 of its text.
 - The file ends with a SHA-256 of its contents. A damaged, truncated or foreign file is ignored, and the engine is
   built from the lists again.
@@ -215,7 +215,7 @@ open), in `NavigationStarting`, which redirects to the internal warning page.
 Element hiding: site-specific (and optionally generic) selectors are injected as a style sheet on
 `DOMContentLoaded`. Pages never receive a messaging channel to the browser (`IsWebMessageEnabled = false`,
 no host objects); internal pages receive data through `ExecuteScriptAsync` and request actions by
-navigating to `https://app.armchro.internal/action?...`, which the browser intercepts and only honours when
+navigating to `https://app.armkro.internal/action?...`, which the browser intercepts and only honours when
 the requesting page is itself an internal page.
 
 ## Storage and reliability
@@ -228,7 +228,7 @@ the requesting page is itself an internal page.
 - JSON settings are written atomically (temp file + move). Damaged JSON is kept as `.corrupt-<time>` and
   defaults are used.
 - A `running.lock` marker detects unclean shutdowns; the session (saved every few seconds) is then restored.
-- No passwords are stored by Armchro. If password saving is enabled, the Chromium engine stores them
+- No passwords are stored by Armkro. If password saving is enabled, the Chromium engine stores them
   encrypted with Windows DPAPI.
 
 ## Theming
@@ -243,7 +243,7 @@ window instantly. Context menus read application-level resources, which follow t
 | Setting | Value |
 |---|---|
 | `IsReputationCheckingRequired` (SmartScreen) | always on |
-| `AreBrowserAcceleratorKeysEnabled` | off (Armchro implements the shortcuts) |
+| `AreBrowserAcceleratorKeysEnabled` | off (Armkro implements the shortcuts) |
 | `IsWebMessageEnabled`, `AreHostObjectsAllowed` | off |
 | Virtual host for internal pages | `HostResourceAccessKind.Deny` (other origins cannot load them) |
 | Certificate errors | engine default (blocking error page), logged as security events |

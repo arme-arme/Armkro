@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Removes Armchro for the current user and reports exactly what was removed and what remains.
+    Removes Armkro for the current user and reports exactly what was removed and what remains.
 .DESCRIPTION
     Deletes the program files, shortcuts, the uninstall entry and the "start with Windows" entry (only if it
-    points to this installation). Browsing data (profiles, bookmarks, history, cookies) in %LOCALAPPDATA%\Armchro
+    points to this installation). Browsing data (profiles, bookmarks, history, cookies) in %LOCALAPPDATA%\Armkro
     is kept unless -RemoveUserData is given; downloaded files are never touched. Every removal is verified:
     if anything could not be deleted, it is listed and the exit code is 1.
 .EXAMPLE
@@ -15,11 +15,11 @@
 param(
     [switch]$RemoveUserData,
     # Locations (overridable for testing in a sandbox).
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Armchro'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Armkro'),
     [string]$ShortcutsDir = [Environment]::GetFolderPath('Programs'),
     [string]$DesktopDir = [Environment]::GetFolderPath('Desktop'),
     [string]$RegistryRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion',
-    [string]$DataDir = (Join-Path $env:LOCALAPPDATA 'Armchro'),
+    [string]$DataDir = (Join-Path $env:LOCALAPPDATA 'Armkro'),
     [int]$WaitSeconds = 20,
     # Internal: set when the script re-launched itself from a temporary copy.
     [switch]$FromTempCopy
@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # deletion can happen (and be checked) right now instead of "a few seconds after this window closes".
 $self = $MyInvocation.MyCommand.Path
 if (-not $FromTempCopy -and $self -and [IO.Path]::GetFullPath($self).StartsWith([IO.Path]::GetFullPath($InstallDir).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
-    $copy = Join-Path $env:TEMP ('armchro-uninstall-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $copy = Join-Path $env:TEMP ('armkro-uninstall-' + [guid]::NewGuid().ToString('N') + '.ps1')
     Copy-Item -LiteralPath $self -Destination $copy
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $copy, '-FromTempCopy', '-InstallDir', $InstallDir, '-ShortcutsDir', $ShortcutsDir,
         '-DesktopDir', $DesktopDir, '-RegistryRoot', $RegistryRoot, '-DataDir', $DataDir, '-WaitSeconds', $WaitSeconds)
@@ -42,12 +42,12 @@ if (-not $FromTempCopy -and $self -and [IO.Path]::GetFullPath($self).StartsWith(
     exit $code
 }
 
-$exe = Join-Path $InstallDir 'Armchro.exe'
+$exe = Join-Path $InstallDir 'Armkro.exe'
 $problems = New-Object System.Collections.Generic.List[string]
 $removed = New-Object System.Collections.Generic.List[string]
 
-function Get-ArmchroProcesses {
-    # Armchro from this installation, and browser-engine processes working on its data folder.
+function Get-ArmkroProcesses {
+    # Armkro from this installation, and browser-engine processes working on its data folder.
     $install = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\') + '\'
     $data = [IO.Path]::GetFullPath($DataDir).TrimEnd('\')
     @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -69,34 +69,34 @@ function Remove-Verified([string]$path, [string]$what) {
     $problems.Add("$what could not be removed completely, e.g.: $($left -join '; ')")
 }
 
-# Wait for Armchro (and its engine) to be closed; never kill it, that could lose the user's tabs.
+# Wait for Armkro (and its engine) to be closed; never kill it, that could lose the user's tabs.
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
-while ((Get-ArmchroProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-$running = Get-ArmchroProcesses
+while ((Get-ArmkroProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+$running = Get-ArmkroProcesses
 if ($running.Count -gt 0) {
-    Write-Host ("Armchro is still running ({0} process(es), e.g. {1}). Close it and run the uninstaller again. Nothing was removed." -f $running.Count, $running[0].Name) -ForegroundColor Red
+    Write-Host ("Armkro is still running ({0} process(es), e.g. {1}). Close it and run the uninstaller again. Nothing was removed." -f $running.Count, $running[0].Name) -ForegroundColor Red
     exit 1
 }
 
 # Shortcuts and registry entries.
-foreach ($link in @((Join-Path $ShortcutsDir 'Armchro.lnk'), (Join-Path $ShortcutsDir 'Armchro (private window).lnk'), (Join-Path $DesktopDir 'Armchro.lnk'))) {
+foreach ($link in @((Join-Path $ShortcutsDir 'Armkro.lnk'), (Join-Path $ShortcutsDir 'Armkro (private window).lnk'), (Join-Path $DesktopDir 'Armkro.lnk'))) {
     Remove-Verified $link ("shortcut " + (Split-Path $link -Leaf))
 }
 
-$uninstallKey = Join-Path $RegistryRoot 'Uninstall\ArmchroBrowser'
+$uninstallKey = Join-Path $RegistryRoot 'Uninstall\ArmkroBrowser'
 if (Test-Path $uninstallKey) {
     Remove-Item $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue
     if (Test-Path $uninstallKey) { $problems.Add("registry entry $uninstallKey could not be removed") } else { $removed.Add('Apps & features entry') }
 }
 
 $runKey = Join-Path $RegistryRoot 'Run'
-$startup = (Get-ItemProperty $runKey -Name 'ArmchroBrowser' -ErrorAction SilentlyContinue).ArmchroBrowser
+$startup = (Get-ItemProperty $runKey -Name 'ArmkroBrowser' -ErrorAction SilentlyContinue).ArmkroBrowser
 if ($startup) {
     if ($startup.IndexOf($exe, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-        Remove-ItemProperty $runKey -Name 'ArmchroBrowser' -ErrorAction SilentlyContinue
-        if ((Get-ItemProperty $runKey -Name 'ArmchroBrowser' -ErrorAction SilentlyContinue)) { $problems.Add('the "start with Windows" entry could not be removed') } else { $removed.Add('"start with Windows" entry') }
+        Remove-ItemProperty $runKey -Name 'ArmkroBrowser' -ErrorAction SilentlyContinue
+        if ((Get-ItemProperty $runKey -Name 'ArmkroBrowser' -ErrorAction SilentlyContinue)) { $problems.Add('the "start with Windows" entry could not be removed') } else { $removed.Add('"start with Windows" entry') }
     } else {
-        Write-Host "Kept the ""start with Windows"" entry: it belongs to another Armchro copy ($startup)."
+        Write-Host "Kept the ""start with Windows"" entry: it belongs to another Armkro copy ($startup)."
     }
 }
 
@@ -117,9 +117,9 @@ Write-Host 'Kept: files you downloaded.'
 
 if ($problems.Count -gt 0) {
     foreach ($p in $problems) { Write-Host "NOT removed: $p" -ForegroundColor Red }
-    Write-Host 'Armchro was not removed completely. Close programs that may be using these files and run the uninstaller again.' -ForegroundColor Red
+    Write-Host 'Armkro was not removed completely. Close programs that may be using these files and run the uninstaller again.' -ForegroundColor Red
     exit 1
 }
 
-Write-Host 'Armchro was removed.' -ForegroundColor Green
+Write-Host 'Armkro was removed.' -ForegroundColor Green
 exit 0

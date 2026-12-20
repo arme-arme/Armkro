@@ -1,4 +1,4 @@
-# Armchro user guide
+# Armkro user guide
 
 ## The window
 
@@ -52,8 +52,8 @@ site data. To use several Google accounts without them mixing, create one profil
 Manage, rename or delete profiles in **Settings → Profiles** or the profile button → **Manage profiles**.
 Deleting a profile permanently removes all of its data from the PC.
 
-**Who's using Armchro?** shows every profile as a card: click one to open it, **Add** to create one, and **⋯** on a
-card to change its name, picture or colour, or to delete it. It appears when Armchro starts as soon as you have a second
+**Who's using Armkro?** shows every profile as a card: click one to open it, **Add** to create one, and **⋯** on a
+card to change its name, picture or colour, or to delete it. It appears when Armkro starts as soon as you have a second
 profile; the **Show on startup** switch in that window (or **Settings → Profiles**) turns that off. You can also open it
 from the profile button. A link opened from another program skips it and opens in the profile you used last.
 
@@ -83,11 +83,11 @@ cookies and site data are deleted when the last private window of that profile c
 
 ## Privacy
 
-- Ads and trackers are blocked by default with EasyList, EasyPrivacy and Armchro's built-in lists.
+- Ads and trackers are blocked by default with EasyList, EasyPrivacy and Armkro's built-in lists.
   Lists update automatically every 4 days (Settings → Privacy → Update lists now to force it).
-- If a site misbehaves, click the power symbol in the address bar to turn blocking off for that site. Armchro remembers it
+- If a site misbehaves, click the power symbol in the address bar to turn blocking off for that site. Armkro remembers it
   for the site (with its subdomains) in this profile; the list is in **Settings → Privacy**. In a private window the
-  change is only kept until the last private window closes. If you typed something on the page, Armchro asks before
+  change is only kept until the last private window closes. If you typed something on the page, Armkro asks before
   reloading it. Protection against dangerous (malware / phishing) sites stays on even then, and so does the browser
   engine's own tracking prevention (below), which can only be set for all sites.
 - Add your own rules in **Settings → Privacy → Custom rules** (Adblock Plus syntax), or add more lists by URL.
@@ -115,16 +115,16 @@ cookies and site data are deleted when the last private window of that profile c
   Add sites that must never sleep in **Settings → Performance**.
 - Sleeping stops a tab's scripts and timers (less CPU and battery) but keeps its memory. Unloading frees
   the memory; the page reloads when you open the tab again.
-- When Windows is running out of memory (85% or more in use), Armchro unloads the background tab you have
+- When Windows is running out of memory (85% or more in use), Armkro unloads the background tab you have
   not used for the longest time (at least 5 minutes idle), one tab every 30 seconds. Pinned tabs and tabs
   playing audio or downloading are never unloaded.
 - A minimized window stops drawing its page, so animations and videos no longer use CPU in the
   background. Sound keeps playing.
-- The Armchro interface (tabs, toolbar, panels) is drawn without the GPU by default because that starts
+- The Armkro interface (tabs, toolbar, panels) is drawn without the GPU by default because that starts
   faster and uses less memory; web pages always use the GPU when **Hardware acceleration** is on. To draw
-  the interface with the GPU as well, tick **Settings → Performance → Also draw the Armchro interface with
+  the interface with the GPU as well, tick **Settings → Performance → Also draw the Armkro interface with
   the GPU** and restart.
-- The **Performance manager** shows measured memory and CPU of the engine's processes, of Armchro's own
+- The **Performance manager** shows measured memory and CPU of the engine's processes, of Armkro's own
   process and of each tab, with Sleep / Unload / Show buttons.
 - **Network monitor** (menu) lists every request of the window's tabs while it is open.
 
@@ -142,10 +142,10 @@ restore them later or on another PC. The profile database is also backed up auto
 
 | What | Where |
 |---|---|
-| Profiles (database, settings, session) | `%LOCALAPPDATA%\Armchro\Profiles\<profile id>` |
-| Web data of all profiles (cookies, storage, cache; kept separately per profile) | `%LOCALAPPDATA%\Armchro\Engine` |
-| App settings and filter lists | `%LOCALAPPDATA%\Armchro\app.json`, `FilterLists\` |
-| Logs | `%LOCALAPPDATA%\Armchro\Logs` |
+| Profiles (database, settings, session) | `%LOCALAPPDATA%\Armkro\Profiles\<profile id>` |
+| Web data of all profiles (cookies, storage, cache; kept separately per profile) | `%LOCALAPPDATA%\Armkro\Engine` |
+| App settings and filter lists | `%LOCALAPPDATA%\Armkro\app.json`, `FilterLists\` |
+| Logs | `%LOCALAPPDATA%\Armkro\Logs` |
 
 ## Tab groups
 
@@ -158,12 +158,12 @@ restore them later or on another PC. The profile database is also backed up auto
 
 ## Updates
 
-Armchro looks for a new version on GitHub every six hours, downloads it in the background and installs it when you close
-Armchro (**Restart now** does it at once and opens your tabs again). Settings → About shows what it is doing, has
+Armkro looks for a new version on GitHub every six hours, downloads it in the background and installs it when you close
+Armkro (**Restart now** does it at once and opens your tabs again). Settings → About shows what it is doing, has
 **Check for updates**, and the switch that turns automatic updates off.
 
-- It needs the GitHub command-line program (`gh`) signed in on this PC, because Armchro's releases are private.
-- Before every update Armchro keeps the version you have and a copy of your browsing data (without caches) in the
+- It needs the GitHub command-line program (`gh`) signed in on this PC, because Armkro's releases are private.
+- Before every update Armkro keeps the version you have and a copy of your browsing data (without caches) in the
   `Updates` folder of its data folder. The two newest programs and one data copy are kept, the data for at most two weeks.
   Clearing browsing data or deleting a profile deletes the data copy too.
 - **Go back to the previous version** (Settings → About) puts the old program back. Your data stays as it is, unless you

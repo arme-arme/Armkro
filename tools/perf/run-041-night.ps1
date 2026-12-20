@@ -8,7 +8,7 @@ $log = "$perf\results\041\night.log"
 function Say($t) { "$(Get-Date -Format s) $t" | Add-Content $log }
 
 Say 'single end-to-end test'
-dotnet test tests/Armchro.E2E --nologo --filter "FullyQualifiedName~Review_ShowsThePanel_FromABackgroundTabAndFromAClosedTab" --logger "trx;LogFileName=e2e-0.4.1-review-rerun.trx" 2>&1 | Add-Content $log
+dotnet test tests/Armkro.E2E --nologo --filter "FullyQualifiedName~Review_ShowsThePanel_FromABackgroundTabAndFromAClosedTab" --logger "trx;LogFileName=e2e-0.4.1-review-rerun.trx" 2>&1 | Add-Content $log
 Say "end-to-end exit $LASTEXITCODE"
 
 Say 'host benchmark starts'

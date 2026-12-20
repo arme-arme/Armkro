@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Checks a release Armchro.exe: it must not contain the end-to-end test automation channel.
+    Checks a release Armkro.exe: it must not contain the end-to-end test automation channel.
 .DESCRIPTION
-    The test build (-p:ArmchroTestHooks=true) adds a local automation pipe (src/Armchro.App/Testing). This script
+    The test build (-p:ArmkroTestHooks=true) adds a local automation pipe (src/Armkro.App/Testing). This script
     searches the published single-file executable for that code's names and strings, in the encodings .NET uses
     (UTF-8 for type and namespace names, UTF-16 for string literals). Exit code 0 = clean, 1 = found.
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools\verify-release.ps1 -Exe publish\Armchro.exe
+    powershell -ExecutionPolicy Bypass -File tools\verify-release.ps1 -Exe publish\Armkro.exe
 #>
 [CmdletBinding()]
 param(
@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $bytes = [IO.File]::ReadAllBytes((Resolve-Path $Exe))
-$markers = @('ARMCHRO_TEST_PIPE', 'Armchro.App.Testing', 'TestHooks', 'TestCommandAsync', 'ARMCHRO_E2E_')
+$markers = @('ARMKRO_TEST_PIPE', 'Armkro.App.Testing', 'TestHooks', 'TestCommandAsync', 'ARMKRO_E2E_')
 
 function Find-Bytes([byte[]]$haystack, [byte[]]$needle) {
     $first = $needle[0]
@@ -40,8 +40,8 @@ foreach ($marker in $markers) {
 }
 
 # Sanity check that the search works at all: the release must contain its own normal code.
-if ((Find-Bytes $bytes ([Text.Encoding]::UTF8.GetBytes('Armchro.App.Windows'))) -lt 0) {
-    Write-Host "Could not find Armchro's own code in $Exe; is it a single-file Armchro build?" -ForegroundColor Red
+if ((Find-Bytes $bytes ([Text.Encoding]::UTF8.GetBytes('Armkro.App.Windows'))) -lt 0) {
+    Write-Host "Could not find Armkro's own code in $Exe; is it a single-file Armkro build?" -ForegroundColor Red
     exit 1
 }
 

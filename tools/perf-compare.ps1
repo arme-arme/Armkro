@@ -46,8 +46,8 @@ if ($sa -and $sb) {
     Row 'First page loaded, first start' $sa.coldFirstPageMedianMs $sb.coldFirstPageMedianMs ' ms'
     Row 'First page loaded, warm start' $sa.warmFirstPageMedianMs $sb.warmFirstPageMedianMs ' ms'
     Row 'First page loaded, 5 restored tabs' $sa.restore5FirstPageMedianMs $sb.restore5FirstPageMedianMs ' ms'
-    Row 'Armchro.exe private memory 8 s after the first page (warm)' $sa.warmUiPrivateMedianMB $sb.warmUiPrivateMedianMB ' MB'
-    Row 'Armchro.exe private memory (5 restored tabs)' $sa.restore5UiPrivateMedianMB $sb.restore5UiPrivateMedianMB ' MB'
+    Row 'Armkro.exe private memory 8 s after the first page (warm)' $sa.warmUiPrivateMedianMB $sb.warmUiPrivateMedianMB ' MB'
+    Row 'Armkro.exe private memory (5 restored tabs)' $sa.restore5UiPrivateMedianMB $sb.restore5UiPrivateMedianMB ' MB'
     if (@($sa.update).Count -and @($sb.update).Count) {
         Row "Window visible, first start after an update ($(@($sa.update).Count) / $(@($sb.update).Count) starts)" $sa.updateWindowMedianMs $sb.updateWindowMedianMs ' ms'
         Row 'First page loaded, first start after an update' $sa.updateFirstPageMedianMs $sb.updateFirstPageMedianMs ' ms'
@@ -94,9 +94,9 @@ if ($ta -and $tb) {
         Row 'Private memory, all processes' $ma.privateMB $mb.privateMB ' MB'
         Row 'Working set, all processes' $ma.workingSetMB $mb.workingSetMB ' MB'
         Row 'Private working set, all processes' $ma.privateWorkingSetMB $mb.privateWorkingSetMB ' MB'
-        Row 'Armchro.exe private memory' $ma.uiPrivateMB $mb.uiPrivateMB ' MB'
+        Row 'Armkro.exe private memory' $ma.uiPrivateMB $mb.uiPrivateMB ' MB'
         Row 'CPU, all processes (% of all CPUs)' $ma.cpuPercent $mb.cpuPercent '%'
-        Row 'CPU, Armchro.exe' $ma.uiCpuPercent $mb.uiCpuPercent '%'
+        Row 'CPU, Armkro.exe' $ma.uiCpuPercent $mb.uiCpuPercent '%'
         Row 'Time to open and load all tabs' $ta.$k.openAllMs $tb.$k.openAllMs ' ms'
         Row 'Script round trip (median)' $ta.$k.probe.evalMs $tb.$k.probe.evalMs ' ms'
         Row 'Frame round trip (median)' $ta.$k.probe.frameMs $tb.$k.probe.frameMs ' ms'
@@ -126,7 +126,7 @@ if ($pa -and $pb) {
     Row 'Two profiles, 3 tabs each: private memory' $pa.twoProfiles.privateMB $pb.twoProfiles.privateMB ' MB'
     Row 'Added by the second profile' $pa.addedPrivateMB $pb.addedPrivateMB ' MB'
     Row 'Processes added by the second profile' $pa.addedProcesses $pb.addedProcesses
-    Row 'Armchro.exe private memory (two profiles)' $pa.twoProfiles.uiPrivateMB $pb.twoProfiles.uiPrivateMB ' MB'
+    Row 'Armkro.exe private memory (two profiles)' $pa.twoProfiles.uiPrivateMB $pb.twoProfiles.uiPrivateMB ' MB'
     ''
 }
 
@@ -150,17 +150,17 @@ if ($ca -and $cb) {
     '### CPU (% of all 4 logical CPUs unless noted)'; ''
     $header
     Row 'Idle, 1 tab: all processes' $ca.idleOneTab.cpuPercent $cb.idleOneTab.cpuPercent '%'
-    Row 'Idle, 1 tab: Armchro.exe' $ca.idleOneTab.uiCpuPercent $cb.idleOneTab.uiCpuPercent '%'
+    Row 'Idle, 1 tab: Armkro.exe' $ca.idleOneTab.uiCpuPercent $cb.idleOneTab.uiCpuPercent '%'
     Row 'Browsing (10 page loads): all processes' $ca.browsing.cpuPercent $cb.browsing.cpuPercent '%'
-    Row 'Browsing: Armchro.exe' $ca.browsing.uiCpuPercent $cb.browsing.uiCpuPercent '%'
-    Row 'Browsing: Armchro.exe interface thread (% of one CPU)' $ca.browsing.uiMainThreadPercentOfOneCpu $cb.browsing.uiMainThreadPercentOfOneCpu '%'
-    Row 'Browsing: Armchro.exe other threads (% of one CPU)' $ca.browsing.uiOtherThreadsPercentOfOneCpu $cb.browsing.uiOtherThreadsPercentOfOneCpu '%'
+    Row 'Browsing: Armkro.exe' $ca.browsing.uiCpuPercent $cb.browsing.uiCpuPercent '%'
+    Row 'Browsing: Armkro.exe interface thread (% of one CPU)' $ca.browsing.uiMainThreadPercentOfOneCpu $cb.browsing.uiMainThreadPercentOfOneCpu '%'
+    Row 'Browsing: Armkro.exe other threads (% of one CPU)' $ca.browsing.uiOtherThreadsPercentOfOneCpu $cb.browsing.uiOtherThreadsPercentOfOneCpu '%'
     Row 'Browsing: page load (median)' $ca.browsing.navigationMedianMs $cb.browsing.navigationMedianMs ' ms'
     Row 'Browsing: page load (95th percentile)' $ca.browsing.navigationP95Ms $cb.browsing.navigationP95Ms ' ms'
     Row '200 MB download: all processes' $ca.download200MB.cpuPercent $cb.download200MB.cpuPercent '%'
-    Row '200 MB download: Armchro.exe' $ca.download200MB.uiCpuPercent $cb.download200MB.uiCpuPercent '%'
+    Row '200 MB download: Armkro.exe' $ca.download200MB.uiCpuPercent $cb.download200MB.uiCpuPercent '%'
     Row 'Tab switching (40 switches): all processes' $ca.tabSwitching.cpuPercent $cb.tabSwitching.cpuPercent '%'
-    Row 'Tab switching: Armchro.exe' $ca.tabSwitching.uiCpuPercent $cb.tabSwitching.uiCpuPercent '%'
+    Row 'Tab switching: Armkro.exe' $ca.tabSwitching.uiCpuPercent $cb.tabSwitching.uiCpuPercent '%'
     Row 'Tab switching: median until drawn' $ca.tabSwitching.medianMs $cb.tabSwitching.medianMs ' ms'
     Row 'Animated page, window visible' $ca.animationVisible.cpuPercent $cb.animationVisible.cpuPercent '%'
     Row 'Animated page, window minimized' $ca.animationMinimized.cpuPercent $cb.animationMinimized.cpuPercent '%'
@@ -182,7 +182,7 @@ if ($ma -and $mb) {
 $xa = Load $A 'churn'; $xb = Load $B 'churn'
 if ($xa -and $xb) {
     '### Opening, loading and closing a tab 100 times'; ''
-    "| Point | $A processes / private MB / Armchro.exe MB / handles / GDI / USER | $B processes / private MB / Armchro.exe MB / handles / GDI / USER |"; '|---|---|---|'
+    "| Point | $A processes / private MB / Armkro.exe MB / handles / GDI / USER | $B processes / private MB / Armkro.exe MB / handles / GDI / USER |"; '|---|---|---|'
     for ($i = 0; $i -lt $xa.points.Count; $i++) {
         $p = $xa.points[$i]; $q = $xb.points[$i]
         $name = if ($p.iteration -gt $xa.iterations) { 'after 30 s rest' } else { "after $($p.iteration)" }
@@ -199,11 +199,11 @@ if ($ia -and $ib) {
     "### $($ia.minutes) minutes idle (5 tabs, window open)"; ''
     $header
     Row 'Average CPU, all processes' $ia.averageCpuPercent $ib.averageCpuPercent '%'
-    Row 'Average CPU, Armchro.exe' $ia.averageUiCpuPercent $ib.averageUiCpuPercent '%'
+    Row 'Average CPU, Armkro.exe' $ia.averageUiCpuPercent $ib.averageUiCpuPercent '%'
     foreach ($minute in 1, 15, 30) {
         $p = $ia.samples | Where-Object minute -eq $minute; $q = $ib.samples | Where-Object minute -eq $minute
         Row "Private memory at minute $minute" $p.privateMB $q.privateMB ' MB'
-        Row "Armchro.exe private memory at minute $minute" $p.uiPrivateMB $q.uiPrivateMB ' MB'
+        Row "Armkro.exe private memory at minute $minute" $p.uiPrivateMB $q.uiPrivateMB ' MB'
     }
 
     "| Tab states at the end | $(($ia.samples | Select-Object -Last 1).tabs) | $(($ib.samples | Select-Object -Last 1).tabs) | |"
@@ -221,10 +221,10 @@ if ($ba -and $bb) {
     Row 'Tab switch until drawn (median)' $ba.tabSwitchMedianMs $bb.tabSwitchMedianMs ' ms'
     Row 'Tab switch until drawn (95th percentile)' $ba.tabSwitchP95Ms $bb.tabSwitchP95Ms ' ms'
     Row 'Average CPU, all processes' ([math]::Round(($ba.samples | Measure-Object cpuPercent -Average).Average, 2)) ([math]::Round(($bb.samples | Measure-Object cpuPercent -Average).Average, 2)) '%'
-    Row 'Average CPU, Armchro.exe' ([math]::Round(($ba.samples | Measure-Object uiCpuPercent -Average).Average, 2)) ([math]::Round(($bb.samples | Measure-Object uiCpuPercent -Average).Average, 2)) '%'
+    Row 'Average CPU, Armkro.exe' ([math]::Round(($ba.samples | Measure-Object uiCpuPercent -Average).Average, 2)) ([math]::Round(($bb.samples | Measure-Object uiCpuPercent -Average).Average, 2)) '%'
     Row 'Private memory, average of samples' ([math]::Round(($ba.samples | Measure-Object privateMB -Average).Average)) ([math]::Round(($bb.samples | Measure-Object privateMB -Average).Average)) ' MB'
     Row 'Private memory, highest sample' ([math]::Round(($ba.samples | Measure-Object privateMB -Maximum).Maximum)) ([math]::Round(($bb.samples | Measure-Object privateMB -Maximum).Maximum)) ' MB'
-    Row 'Armchro.exe private memory, first sample' ($ba.samples | Select-Object -First 1).uiPrivateMB ($bb.samples | Select-Object -First 1).uiPrivateMB ' MB'
-    Row 'Armchro.exe private memory, last sample' ($ba.samples | Select-Object -Last 1).uiPrivateMB ($bb.samples | Select-Object -Last 1).uiPrivateMB ' MB'
+    Row 'Armkro.exe private memory, first sample' ($ba.samples | Select-Object -First 1).uiPrivateMB ($bb.samples | Select-Object -First 1).uiPrivateMB ' MB'
+    Row 'Armkro.exe private memory, last sample' ($ba.samples | Select-Object -Last 1).uiPrivateMB ($bb.samples | Select-Object -Last 1).uiPrivateMB ' MB'
     ''
 }

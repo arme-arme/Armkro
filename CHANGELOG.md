@@ -1,5 +1,25 @@
 # Version history
 
+## 0.6.0 - Armchro is now Armkro (Windows)
+
+- **New name: Armkro.** The window, the program (`Armkro.exe`), the internal pages (`armkro://settings` and so on), the
+  code and the GitHub repositories (Armkro-browser, Armkro-archive) carry the new name. Nothing else changes: same
+  blocking, same profiles, same data. Older entries below keep the old name, as it was then.
+- **Your data moves by itself.** On the first start, `%LOCALAPPDATA%\Armchro` is renamed to `%LOCALAPPDATA%\Armkro` (a
+  rename on the same disk, nothing is copied) and a link is left at the old place, so a version from before the rename
+  (for example after "Go back to the previous version") still finds the same tabs, bookmarks, profiles and settings.
+  If an Armchro window is still open, Armkro asks you to close it first, so that the two never use the same data.
+- Tabs and recently closed tabs saved under the old name open the same internal pages; `armchro://` addresses still
+  work. The "Start Armkro when I sign in to Windows" entry moves to the new name and program.
+- Automatic updates now read `armkro-win-x64.update.json` from the Armkro-browser releases, signed with the same update
+  key as before. An installed 0.5.2 does not see this release (it looks for the old file name), so the switch from 0.5.2
+  to 0.6.0 is installed by hand once.
+- Android: not rebuilt in this version. When it is, the app keeps its package id (`com.armchro.browser`), which nobody
+  sees, so phones update it in place instead of installing a second app.
+- Tests: 367/367 unit tests, including the new rename tests (data folder renamed with everything in it, a link left
+  behind, a folder in use left alone, old addresses and old saved sessions).
+
+
 ## 0.5.2 - YouTube "Experiencing interruptions?" (Windows)
 
 - **Fixed: "Experiencing interruptions?" before YouTube videos.** It is YouTube's answer to removed ads: its streaming

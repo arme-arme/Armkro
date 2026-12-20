@@ -6,7 +6,7 @@ Set-Location C:\Armchro
 $perf = "$env:LOCALAPPDATA\Armchro-dev\perf"
 $root = "$perf\results\041\bench"
 New-Item -ItemType Directory -Force $root | Out-Null
-$h = 'tests\Armchro.Perf\bin\Release\net10.0-windows\Armchro.Perf.dll'
+$h = 'tests\Armkro.Perf\bin\Release\net10.0-windows\Armkro.Perf.dll'
 $log = "$root\run.log"
 function Step($name, [string[]]$arguments) {
     "$(Get-Date -Format s) START $name" | Add-Content $log
@@ -17,8 +17,8 @@ function Step($name, [string[]]$arguments) {
 function Version($round, $label, $dir) {
     $out = "$root\$round"
     New-Item -ItemType Directory -Force $out | Out-Null
-    Step "$round startup $label" @('startup', '--exe', "$perf\builds\$dir-release\Armchro.exe", '--label', $label, '--out', $out, '--cold', '3', '--warm', '5', '--restore', '3', '--update', '3')
-    Step "$round suite $label" @('suite', '--exe', "$perf\builds\$dir-hooks\Armchro.exe", '--label', $label, '--out', $out, '--scenarios', 'tabs,profiles,sleep,cpu,lowmem,churn')
+    Step "$round startup $label" @('startup', '--exe', "$perf\builds\$dir-release\Armkro.exe", '--label', $label, '--out', $out, '--cold', '3', '--warm', '5', '--restore', '3', '--update', '3')
+    Step "$round suite $label" @('suite', '--exe', "$perf\builds\$dir-hooks\Armkro.exe", '--label', $label, '--out', $out, '--scenarios', 'tabs,profiles,sleep,cpu,lowmem,churn')
 }
 
 Version 'r1' 'v041' '0.4.1'

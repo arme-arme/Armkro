@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Measures startup time, memory and CPU of Armchro, Google Chrome and Microsoft Edge on identical pages.
+    Measures startup time, memory and CPU of Armkro, Google Chrome and Microsoft Edge on identical pages.
 .DESCRIPTION
     Each browser is started with a fresh, temporary profile (your normal profiles are never touched) and
     the same list of URLs opened as tabs. After a settle period the script sums the private memory and
@@ -9,17 +9,17 @@
 
     Notes for fair comparisons:
       * Close other heavy programs and run the script on mains power.
-      * Armchro blocks ads and trackers by default; Chrome and Edge run with their default settings.
-      * Armchro downloads its filter lists about 20 seconds after the first start of a fresh profile;
+      * Armkro blocks ads and trackers by default; Chrome and Edge run with their default settings.
+      * Armkro downloads its filter lists about 20 seconds after the first start of a fresh profile;
         the default settle time (45 s) lets that finish before measuring.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\benchmark.ps1
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools\benchmark.ps1 -Browsers Armchro,Edge -Urls https://example.com,https://www.wikipedia.org
+    powershell -ExecutionPolicy Bypass -File tools\benchmark.ps1 -Browsers Armkro,Edge -Urls https://example.com,https://www.wikipedia.org
 #>
 [CmdletBinding()]
 param(
-    [string[]]$Browsers = @('Armchro', 'Chrome', 'Edge'),
+    [string[]]$Browsers = @('Armkro', 'Chrome', 'Edge'),
     [string[]]$Urls = @(
         'https://www.wikipedia.org/',
         'https://github.com/',
@@ -29,25 +29,25 @@ param(
     ),
     [int]$SettleSeconds = 45,
     [int]$SampleSeconds = 30,
-    [string]$ArmchroPath
+    [string]$ArmkroPath
 )
 
 $ErrorActionPreference = 'Stop'
-# "powershell -File" passes "Armchro,Chrome" as one string; accept comma-separated lists either way.
+# "powershell -File" passes "Armkro,Chrome" as one string; accept comma-separated lists either way.
 $Browsers = @($Browsers | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $Urls = @($Urls | ForEach-Object { $_ -split ',(?=\s*[A-Za-z][A-Za-z0-9+.-]*:)' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $repoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-if (-not $ArmchroPath) { $ArmchroPath = Join-Path $repoRoot 'publish\Armchro.exe' }
+if (-not $ArmkroPath) { $ArmkroPath = Join-Path $repoRoot 'publish\Armkro.exe' }
 
 $paths = @{
-    Armchro = $ArmchroPath
+    Armkro = $ArmkroPath
     Chrome  = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
     Edge    = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 
 function Get-InstanceProcesses([string]$marker, [int]$rootId = 0) {
     # Every process whose command line contains the temporary profile path (engine processes), plus the
-    # launched process itself (Armchro.exe receives its data folder through an environment variable).
+    # launched process itself (Armkro.exe receives its data folder through an environment variable).
     $ids = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($marker) } | ForEach-Object { $_.ProcessId })
     if ($rootId -ne 0) { $ids += $rootId }
     $ids | Select-Object -Unique | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | Where-Object { $_ -and -not $_.HasExited }
@@ -61,15 +61,17 @@ foreach ($browser in $Browsers) {
         continue
     }
 
-    $profileDir = Join-Path $env:TEMP ("armchro-bench-" + $browser.ToLower() + "-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $profileDir = Join-Path $env:TEMP ("armkro-bench-" + $browser.ToLower() + "-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Force $profileDir | Out-Null
     Write-Host "== $browser ($exe)" -ForegroundColor Cyan
 
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    if ($browser -eq 'Armchro') {
+    if ($browser -eq 'Armkro') {
+        $env:ARMKRO_DATA_DIR = $profileDir
         $env:ARMCHRO_DATA_DIR = $profileDir
         $process = Start-Process -FilePath $exe -ArgumentList $Urls -PassThru
-        Remove-Item Env:\ARMCHRO_DATA_DIR
+        Remove-Item Env:\ARMKRO_DATA_DIR
+        Remove-Item Env:\ARMCHRO_DATA_DIR -ErrorAction SilentlyContinue
         $marker = $profileDir
     } else {
         $arguments = @("--user-data-dir=`"$profileDir`"", '--no-first-run', '--no-default-browser-check', '--new-window') + $Urls

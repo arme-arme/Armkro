@@ -3,7 +3,7 @@
     Clean-Windows installation test. Runs INSIDE Windows Sandbox (started by tools\sandbox-test.ps1).
 .DESCRIPTION
     Windows Sandbox is a fresh, throw-away copy of Windows: no .NET SDK, no developer tools, nothing from earlier
-    Armchro runs. This script installs the release package exactly as a user would, starts Armchro, lets it load a
+    Armkro runs. This script installs the release package exactly as a user would, starts Armkro, lets it load a
     page and download its filter lists, closes it, starts it again (session restore), and uninstalls it.
     Everything it observes is written to the mapped results folder; nothing is changed on the host PC.
 
@@ -13,8 +13,8 @@
 #>
 $ErrorActionPreference = 'Continue'
 $desktop = Join-Path $env:USERPROFILE 'Desktop'
-$in = Join-Path $desktop 'ArmchroPackage'
-$out = Join-Path $desktop 'ArmchroResults'
+$in = Join-Path $desktop 'ArmkroPackage'
+$out = Join-Path $desktop 'ArmkroResults'
 $summary = [ordered]@{ started = (Get-Date).ToString('o') }
 function Note([string]$text) { $line = '{0:HH:mm:ss} {1}' -f (Get-Date), $text; Add-Content -Path (Join-Path $out 'log.txt') -Value $line; Write-Host $line }
 function Shot([string]$name) {
@@ -46,7 +46,7 @@ Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class ArmchroDialogs {
+public static class ArmkroDialogs {
     delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
@@ -86,14 +86,14 @@ public static class ArmchroDialogs {
     }
 }
 "@
-function DialogText([int]$processId) { return [ArmchroDialogs]::Text($processId) }
-function AnswerNo([int]$processId) { [void][ArmchroDialogs]::AnswerNo($processId) }
-function RunArmchro([string]$exe, [string]$label, [string[]]$arguments, [int]$settleSeconds) {
+function DialogText([int]$processId) { return [ArmkroDialogs]::Text($processId) }
+function AnswerNo([int]$processId) { [void][ArmkroDialogs]::AnswerNo($processId) }
+function RunArmkro([string]$exe, [string]$label, [string[]]$arguments, [int]$settleSeconds) {
     $result = [ordered]@{}
     $sw = [Diagnostics.Stopwatch]::StartNew()
     if ($arguments -and $arguments.Count -gt 0) { $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru }
     else { $p = Start-Process -FilePath $exe -PassThru }
-    if (-not $p) { $result.notStarted = $true; Note "${label}: Armchro could not be started"; return $result }
+    if (-not $p) { $result.notStarted = $true; Note "${label}: Armkro could not be started"; return $result }
     $null = $p.Handle # keep the handle, otherwise Windows PowerShell cannot read the exit code later
     $title = ''
     $dialog = ''
@@ -102,7 +102,7 @@ function RunArmchro([string]$exe, [string]$label, [string[]]$arguments, [int]$se
         if ($p.HasExited) { break }
         $dialog = DialogText $p.Id
         if ($dialog) { break }
-        if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ne 'Armchro' -and $p.MainWindowTitle) { $title = $p.MainWindowTitle; break }
+        if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ne 'Armkro' -and $p.MainWindowTitle) { $title = $p.MainWindowTitle; break }
         Start-Sleep -Milliseconds 500
     }
     $result.windowAfterSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
@@ -143,8 +143,8 @@ $summary.webView2RegistryOnly = $script:registryOnlyRuntime
 Note "Windows: $($summary.windows); dotnet on PATH: $($summary.dotnetOnPath); Edge: $($summary.edgeInstalled); WebView2 Runtime: $(if ($summary.webView2Before) { $summary.webView2Before } elseif ($summary.webView2RegistryOnly) { 'not installed (registry lists ' + $summary.webView2RegistryOnly + ', files missing)' } else { 'not installed' })"
 
 # 1. Unpack and install, as a user would.
-$zip = Get-ChildItem $in -Filter 'Armchro-*-win-x64.zip' | Select-Object -First 1
-$pkg = Join-Path $env:TEMP 'armchro-package'
+$zip = Get-ChildItem $in -Filter 'Armkro-*-win-x64.zip' | Select-Object -First 1
+$pkg = Join-Path $env:TEMP 'armkro-package'
 Expand-Archive -LiteralPath $zip.FullName -DestinationPath $pkg -Force
 $summary.package = $zip.Name
 $summary.packageSha256 = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
@@ -152,12 +152,12 @@ $installOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join
 $summary.installExitCode = $LASTEXITCODE
 Set-Content -Path (Join-Path $out 'install-output.txt') -Value $installOutput
 $flatInstall = $installOutput -replace '\s+', ' ' # undo console line wrapping
-$summary.installSaysCannotStart = $flatInstall -match 'Armchro cannot start yet'
+$summary.installSaysCannotStart = $flatInstall -match 'Armkro cannot start yet'
 $summary.installReportsRuntime = if ($flatInstall -match 'Browser engine: Microsoft Edge WebView2 Runtime ([\d.]+\d)') { $Matches[1] } else { $null }
-Note "install.ps1 exit code $($summary.installExitCode); says Armchro cannot start yet: $($summary.installSaysCannotStart); reports runtime: $($summary.installReportsRuntime)"
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Armchro\Armchro.exe'
+Note "install.ps1 exit code $($summary.installExitCode); says Armkro cannot start yet: $($summary.installSaysCannotStart); reports runtime: $($summary.installReportsRuntime)"
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Armkro\Armkro.exe'
 $summary.installedExe = Test-Path $exe
-$summary.startMenuShortcut = Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armchro.lnk')
+$summary.startMenuShortcut = Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armkro.lnk')
 
 # 2. Optional: install the WebView2 Runtime (only when the host asked for it).
 if ((-not $summary.webView2Before) -and (Test-Path (Join-Path $in 'install-webview2.txt'))) {
@@ -178,10 +178,10 @@ if ((-not $summary.webView2Before) -and (Test-Path (Join-Path $in 'install-webvi
 
 # 3. First start, second start (session restore).
 if ($summary.installedExe) {
-    $summary.firstStart = RunArmchro $exe 'first-start' @('https://example.com/') 60
-    $summary.secondStart = RunArmchro $exe 'second-start' @() 15
+    $summary.firstStart = RunArmkro $exe 'first-start' @('https://example.com/') 60
+    $summary.secondStart = RunArmkro $exe 'second-start' @() 15
 }
-$logs = Join-Path $env:LOCALAPPDATA 'Armchro\Logs'
+$logs = Join-Path $env:LOCALAPPDATA 'Armkro\Logs'
 if (Test-Path $logs) { Copy-Item (Join-Path $logs '*.log') $out -ErrorAction SilentlyContinue }
 $logText = if (Test-Path $logs) { (Get-ChildItem $logs -Filter *.log | ForEach-Object { Get-Content $_.FullName }) -join "`n" } else { '' }
 $summary.logErrors = @($logText -split "`n" | Where-Object { $_ -match '\[ERROR\]' }).Count
@@ -191,14 +191,14 @@ $summary.testChannelInLog = $logText -match 'TEST BUILD'
 $summary.firstDownloadLines = @($logText -split "`n" | Where-Object { $_ -match 'First download finished|could not be updated|All filter lists are active' } | ForEach-Object { $_.Substring([Math]::Min(24, $_.Length)) })
 
 # 4. Uninstall, removing user data, and check what is left.
-$uninstallOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:LOCALAPPDATA 'Programs\Armchro\uninstall.ps1') -RemoveUserData 2>&1 | Out-String
+$uninstallOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:LOCALAPPDATA 'Programs\Armkro\uninstall.ps1') -RemoveUserData 2>&1 | Out-String
 $summary.uninstallExitCode = $LASTEXITCODE
 Set-Content -Path (Join-Path $out 'uninstall-output.txt') -Value $uninstallOutput
 Start-Sleep -Seconds 3
 $summary.leftAfterUninstall = @(
-    (Join-Path $env:LOCALAPPDATA 'Programs\Armchro'), (Join-Path $env:LOCALAPPDATA 'Armchro'),
-    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armchro.lnk')) | Where-Object { Test-Path $_ }
-$summary.uninstallRegistryLeft = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ArmchroBrowser'
+    (Join-Path $env:LOCALAPPDATA 'Programs\Armkro'), (Join-Path $env:LOCALAPPDATA 'Armkro'),
+    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Armkro.lnk')) | Where-Object { Test-Path $_ }
+$summary.uninstallRegistryLeft = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ArmkroBrowser'
 Note "uninstall.ps1 exit code $($summary.uninstallExitCode); left behind: $(@($summary.leftAfterUninstall | Where-Object { $_ }).Count) item(s)"
 
 $summary.finished = (Get-Date).ToString('o')

@@ -28,6 +28,6 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - name: Build (release configuration, no test hooks)
-        run: dotnet build src/Armchro.App -c Release -p:ArmchroTestHooks=false
+        run: dotnet build src/Armkro.App -c Release -p:ArmkroTestHooks=false
       - name: Unit tests
-        run: dotnet test tests/Armchro.Tests -c Release
+        run: dotnet test tests/Armkro.Tests -c Release

@@ -7,7 +7,7 @@ not offer controls for them.
 
 | Item | Notes |
 |---|---|
-| DNS-over-HTTPS setting inside Armchro | WebView2 offers no supported API for it. Armchro uses the system resolver; encrypted DNS can be turned on in Windows 11 network settings (shown in the Network monitor). |
+| DNS-over-HTTPS setting inside Armkro | WebView2 offers no supported API for it. Armkro uses the system resolver; encrypted DNS can be turned on in Windows 11 network settings (shown in the Network monitor). |
 | Separate "block third-party cookies" switch | WebView2 has no direct API. Use Tracking prevention = Strict, which blocks most third-party tracking cookies. |
 | Updates for people without access to the repository | Windows updates itself from this repository's private releases (0.5.0), which needs a GitHub sign-in (`gh`) on the PC. Other people would need a release feed they can reach. |
 | Browser extensions | WebView2 extension support is limited and disabled. |
@@ -34,14 +34,14 @@ emulator, not on a real phone, and has no automated UI tests yet.
   audited.
 - Typed-text protection covers form fields and editors; other unsaved page state (for example a drawing on a
   canvas) is not detected. Typed text is lost when a page's process crashes, and in every page when the engine's
-  browser process fails (WebView2 cannot restore form contents; Armchro keeps the tabs and says so).
+  browser process fails (WebView2 cannot restore form contents; Armkro keeps the tabs and says so).
 - A page that does not answer the typed-text check within two seconds (frozen, very busy, or showing a script
   dialog) is treated as possibly holding typed text: closing it asks first.
-- When the WebView2 Runtime updates while Armchro runs, the old engine version keeps running until Armchro is
-  restarted (Armchro shows a note). The note could not be tested with a real runtime update.
-- A profile that is being deleted is ignored by Armchro 0.2.0 after a rollback (0.2.0 does not know the
+- When the WebView2 Runtime updates while Armkro runs, the old engine version keeps running until Armkro is
+  restarted (Armkro shows a note). The note could not be tested with a real runtime update.
+- A profile that is being deleted is ignored by Armkro 0.2.0 after a rollback (0.2.0 does not know the
   "deletion pending" mark and shows the profile as normal; 0.3.0 finishes the deletion when it runs again).
-- If `profiles.json` is damaged, Armchro starts with a new default profile; the other profiles' data stays on
+- If `profiles.json` is damaged, Armkro starts with a new default profile; the other profiles' data stays on
   disk (with the damaged file kept as `profiles.json.corrupt-*`) but is not listed until the file is repaired.
 - The release is not code signed; verify the zip's SHA-256 (see INSTALL.md).
 - Unloaded tabs (Performance manager or automatic unloading) reload their page when opened and lose their
@@ -55,7 +55,7 @@ emulator, not on a real phone, and has no automated UI tests yet.
 
 ## Next steps (proposed)
 
-1. Code-signed package (a certificate), so that Windows also knows who made Armchro.exe.
+1. Code-signed package (a certificate), so that Windows also knows who made Armkro.exe.
 2. Tab groups and tab search.
 3. Per-site zoom memory and site-specific settings page.
 4. Reading list and a reader view.

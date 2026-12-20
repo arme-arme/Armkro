@@ -1,18 +1,18 @@
 <#
 .SYNOPSIS
-    Signs an Armchro update description, or (once) creates the key that signs them.
+    Signs an Armkro update description, or (once) creates the key that signs them.
 .DESCRIPTION
-    Armchro only installs an update whose description (armchro-win-x64.update.json: build number, sizes and SHA-256
-    of the package and of Armchro.exe) is signed with this key. Its public half is in
-    src\Armchro.Core\Updates\UpdateManifest.cs (UpdateKeys).
+    Armkro only installs an update whose description (armkro-win-x64.update.json: build number, sizes and SHA-256
+    of the package and of Armkro.exe) is signed with this key. Its public half is in
+    src\Armkro.Core\Updates\UpdateManifest.cs (UpdateKeys).
     The private half is a Windows key of the current user (ECDSA P-256) that is created as not exportable: neither
     this script nor anyone copying files can read it, and it never leaves this PC. If it is lost (new PC, reinstalled
     Windows), create a new one, put its public half into UpdateKeys and install that build once by hand.
-    This is not the Android signing key, and not a code-signing certificate: Windows still shows Armchro.exe as unsigned.
+    This is not the Android signing key, and not a code-signing certificate: Windows still shows Armkro.exe as unsigned.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\sign-update.ps1 -CreateKey
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools\sign-update.ps1 -Manifest dist\armchro-win-x64.update.json
+    powershell -ExecutionPolicy Bypass -File tools\sign-update.ps1 -Manifest dist\armkro-win-x64.update.json
 #>
 [CmdletBinding()]
 param(

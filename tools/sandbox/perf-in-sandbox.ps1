@@ -1,12 +1,12 @@
 ﻿<#
 .SYNOPSIS
     Runs inside Windows Sandbox only (started by tools\sandbox-perf.ps1): the startup and tab benchmarks of two
-    Armchro builds on a throw-away Windows with little memory. Never run it on your own PC.
+    Armkro builds on a throw-away Windows with little memory. Never run it on your own PC.
 #>
 $ErrorActionPreference = 'Continue'
 $desktop = 'C:\Users\WDAGUtilityAccount\Desktop'
-$in = Join-Path $desktop 'ArmchroPerfInput'      # mapped read-only
-$out = Join-Path $desktop 'ArmchroPerfResults'   # mapped writable
+$in = Join-Path $desktop 'ArmkroPerfInput'      # mapped read-only
+$out = Join-Path $desktop 'ArmkroPerfResults'   # mapped writable
 $log = Join-Path $out 'log.txt'
 function Say($text) { "$(Get-Date -Format s) $text" | Add-Content $log }
 
@@ -38,7 +38,7 @@ if (-not $runtime) {
 Say "WebView2 Runtime: $($runtime.VersionInfo.ProductVersion)"
 $env:DOTNET_ROOT = Join-Path $in 'dotnet'
 $dotnet = Join-Path $env:DOTNET_ROOT 'dotnet.exe'
-$harness = Join-Path $in 'harness\Armchro.Perf.dll'
+$harness = Join-Path $in 'harness\Armkro.Perf.dll'
 $fixture = Join-Path $in 'fixtures'
 $rounds = [int](Get-Content (Join-Path $in 'rounds.txt'))
 foreach ($r in 1..$rounds) {
@@ -47,9 +47,9 @@ foreach ($r in 1..$rounds) {
     foreach ($label in $order) {
         $dir = Join-Path $in $label
         Say "round $r $label startup"
-        & $dotnet $harness startup --exe "$dir\release\Armchro.exe" --label $label --out "$out\r$r" --fixture $fixture --cold 3 --warm 3 --restore 0 --update 3 2>&1 | Add-Content $log
+        & $dotnet $harness startup --exe "$dir\release\Armkro.exe" --label $label --out "$out\r$r" --fixture $fixture --cold 3 --warm 3 --restore 0 --update 3 2>&1 | Add-Content $log
         Say "round $r $label tabs"
-        & $dotnet $harness suite --exe "$dir\hooks\Armchro.exe" --label $label --out "$out\r$r" --fixture $fixture --scenarios tabs 2>&1 | Add-Content $log
+        & $dotnet $harness suite --exe "$dir\hooks\Armkro.exe" --label $label --out "$out\r$r" --fixture $fixture --scenarios tabs 2>&1 | Add-Content $log
     }
 }
 

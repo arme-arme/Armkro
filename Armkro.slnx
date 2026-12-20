@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Armkro.App/Armkro.App.csproj" />
+    <Project Path="src/Armkro.Core/Armkro.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Armkro.E2E/Armkro.E2E.csproj" />
+    <Project Path="tests/Armkro.Tests/Armkro.Tests.csproj" />
+  </Folder>
+</Solution>

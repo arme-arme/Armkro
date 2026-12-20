@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The real colours come from the selected Armkro theme at runtime (ThemeStyle.cs). -->
+  <style name="ArmkroTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/armkro_frame</item>
+    <item name="android:colorPrimary">@color/armkro_frame</item>
+    <item name="android:colorPrimaryDark">@color/armkro_frame</item>
+    <item name="android:colorAccent">@color/armkro_accent</item>
+    <item name="android:statusBarColor">@color/armkro_frame</item>
+    <item name="android:navigationBarColor">@color/armkro_frame</item>
+  </style>
+  <color name="armkro_frame">#17181C</color>
+  <color name="armkro_accent">#7AA2F7</color>
+</resources>

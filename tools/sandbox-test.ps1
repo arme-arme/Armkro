@@ -4,7 +4,7 @@
 .DESCRIPTION
     Windows Sandbox (Windows 10/11 Pro or Enterprise, optional feature "Containers-DisposableClientVM") starts a
     fresh, throw-away Windows. The package and tools\sandbox\clean-install-test.ps1 are mapped into it read-only;
-    the test installs Armchro as a user would, starts it twice, uninstalls it, and writes its findings to a mapped
+    the test installs Armkro as a user would, starts it twice, uninstalls it, and writes its findings to a mapped
     results folder on this PC (dist\sandbox-results\<time>). Closing the sandbox discards everything inside it.
 
     -InstallWebView2 lets the test download Microsoft's WebView2 Runtime bootstrapper inside the sandbox (only
@@ -33,13 +33,13 @@ if (Get-Process WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContin
 if (-not $Package) {
     [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
     $version = $props.Project.PropertyGroup.Version | Select-Object -First 1
-    $Package = Join-Path $root "dist\Armchro-$version-win-x64.zip"
+    $Package = Join-Path $root "dist\Armkro-$version-win-x64.zip"
 }
 $Package = (Resolve-Path $Package).Path
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work = Join-Path $root "dist\sandbox-results\$stamp"
-$packageDir = Join-Path $work 'ArmchroPackage'   # mapped read-only
-$resultsDir = Join-Path $work 'ArmchroResults'   # mapped writable
+$packageDir = Join-Path $work 'ArmkroPackage'   # mapped read-only
+$resultsDir = Join-Path $work 'ArmkroResults'   # mapped writable
 New-Item -ItemType Directory -Force $packageDir, $resultsDir | Out-Null
 Copy-Item $Package $packageDir
 Copy-Item (Join-Path $PSScriptRoot 'sandbox\clean-install-test.ps1') $packageDir
@@ -62,11 +62,11 @@ $wsb = @"
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\ArmchroPackage\clean-install-test.ps1</Command>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\ArmkroPackage\clean-install-test.ps1</Command>
   </LogonCommand>
 </Configuration>
 "@
-$wsbPath = Join-Path $work 'armchro-clean-test.wsb'
+$wsbPath = Join-Path $work 'armkro-clean-test.wsb'
 [IO.File]::WriteAllText($wsbPath, $wsb, (New-Object Text.UTF8Encoding($false)))
 
 Write-Host "Package:  $Package"

@@ -1,0 +1,59 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Armkro</AssemblyName>
+    <RootNamespace>Armkro.App</RootNamespace>
+    <ApplicationIcon>Assets\armkro.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>x64</PlatformTarget>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- No instrumented middle tier for hot ReadyToRun code (Dynamic PGO). Measured on a 2-core laptop: with it, the
+         runtime compiled hot methods twice in the background and used up to 4.4 s of CPU per 20 page loads in the
+         first minutes (see docs/PERFORMANCE.md); without it, ~0.3 s once warm, with the same startup time. -->
+    <TieredPGO>false</TieredPGO>
+    <!-- UTC build time (yyyyMMddHHmm), set by tools/build-release.ps1. Automatic updates only go to a higher number; 0
+         marks a development build, which never updates itself. -->
+    <ArmkroBuildNumber Condition="'$(ArmkroBuildNumber)' == ''">0</ArmkroBuildNumber>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ArmkroBuildNumber" Value="$(ArmkroBuildNumber)" />
+  </ItemGroup>
+
+  <!-- End-to-end test build only (tests/Armkro.E2E): adds a local automation pipe. Never set for releases;
+       tools/build-release.ps1 verifies that the published exe does not contain it. -->
+  <PropertyGroup Condition="'$(ArmkroTestHooks)' == 'true'">
+    <DefineConstants>$(DefineConstants);ARMKRO_TESTHOOKS</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Release publishing: one self-contained exe (no .NET install needed on the target PC). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Uncompressed: larger file, but ~0.4 s faster startup and ~70 MB less memory (measured, see docs/TESTING.md). -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Armkro.Core\Armkro.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Internal pages (new tab page, warning page) are embedded and copied into each profile at runtime. -->
+    <EmbeddedResource Include="Assets\web\*.*" LogicalName="web.%(Filename)%(Extension)" />
+    <Resource Include="Assets\armkro.ico" />
+    <Resource Include="Assets\armkro-256.png" />
+  </ItemGroup>
+
+</Project>

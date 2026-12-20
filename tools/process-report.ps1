@@ -1,18 +1,18 @@
 <#
 .SYNOPSIS
-    Breaks down the memory and CPU of a running Armchro instance by process role.
+    Breaks down the memory and CPU of a running Armkro instance by process role.
 .DESCRIPTION
-    Lists Armchro.exe and every msedgewebview2.exe process whose user data folder lies under the given
-    Armchro data folder, classifies them (browser, renderer, GPU, network/storage/audio utilities, crashpad)
+    Lists Armkro.exe and every msedgewebview2.exe process whose user data folder lies under the given
+    Armkro data folder, classifies them (browser, renderer, GPU, network/storage/audio utilities, crashpad)
     and samples CPU over a short interval.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\process-report.ps1
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools\process-report.ps1 -DataDir D:\armchro-test -SampleSeconds 10
+    powershell -ExecutionPolicy Bypass -File tools\process-report.ps1 -DataDir D:\armkro-test -SampleSeconds 10
 #>
 [CmdletBinding()]
 param(
-    [string]$DataDir = (Join-Path $env:LOCALAPPDATA 'Armchro'),
+    [string]$DataDir = (Join-Path $env:LOCALAPPDATA 'Armkro'),
     [int]$SampleSeconds = 5,
     [switch]$Detail,
     # Engine executables to include; add chrome.exe or msedge.exe to break down another browser started
@@ -33,7 +33,7 @@ function Get-Role([string]$commandLine) {
 }
 
 $cim = Get-CimInstance Win32_Process | Where-Object {
-    ($_.Name -eq 'Armchro.exe' -and $EngineNames -contains 'msedgewebview2.exe') -or
+    ($_.Name -eq 'Armkro.exe' -and $EngineNames -contains 'msedgewebview2.exe') -or
     ($EngineNames -contains $_.Name -and $_.CommandLine -and $_.CommandLine.IndexOf($DataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0)
 }
 
@@ -42,7 +42,7 @@ $rows = foreach ($c in $cim) {
     if (-not $p) { continue }
     [pscustomobject]@{
         Pid       = $p.Id
-        Role      = if ($c.Name -eq 'Armchro.exe') { 'Armchro UI (.NET/WPF)' } else { Get-Role $c.CommandLine }
+        Role      = if ($c.Name -eq 'Armkro.exe') { 'Armkro UI (.NET/WPF)' } else { Get-Role $c.CommandLine }
         CpuStart  = $p.TotalProcessorTime
         Process   = $p
     }

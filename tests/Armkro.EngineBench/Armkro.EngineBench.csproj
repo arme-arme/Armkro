@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The two engine commands of tests/Armkro.Perf (parse-profile, engine-dump) for any OS, without WPF or WebView2:
+       used to measure the filter engine on other machines (0.4.1: a Linux server). Same source files. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Armkro.Perf</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Armkro.Perf\ParseProfile.cs" Link="ParseProfile.cs" />
+    <Compile Include="..\Armkro.Perf\EngineDump.cs" Link="EngineDump.cs" />
+  </ItemGroup>
+
+</Project>

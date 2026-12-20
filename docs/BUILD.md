@@ -1,4 +1,4 @@
-# Building Armchro
+# Building Armkro
 
 ## Prerequisites
 
@@ -13,16 +13,16 @@ NuGet packages (restored automatically): `Microsoft.Web.WebView2`, `Microsoft.Da
 
 ```powershell
 # Restore, build everything
-dotnet build Armchro.slnx
+dotnet build Armkro.slnx
 
 # Unit tests (filter engine, address bar, data layer, security helpers, themes, settings)
-dotnet test tests/Armchro.Tests
+dotnet test tests/Armkro.Tests
 
 # Run the browser from source (Debug)
-dotnet run --project src/Armchro.App
+dotnet run --project src/Armkro.App
 
 # Run against a throwaway data folder (does not touch your real profiles)
-$env:ARMCHRO_DATA_DIR = "$env:TEMP\armchro-dev"; dotnet run --project src/Armchro.App
+$env:ARMKRO_DATA_DIR = "$env:TEMP\armkro-dev"; dotnet run --project src/Armkro.App
 
 # Release package: tests + self-contained single-file exe + zip in dist\
 powershell -ExecutionPolicy Bypass -File tools/build-release.ps1
@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File tools/build-release.ps1
 
 ## Android
 
-`src/Armchro.Android` is not part of `Armchro.slnx`, so the Windows solution keeps building with a plain .NET
+`src/Armkro.Android` is not part of `Armkro.slnx`, so the Windows solution keeps building with a plain .NET
 SDK. Building it needs:
 
 - a .NET 10 SDK with the `android` workload (`dotnet workload install android`). The script defaults to a private
@@ -47,22 +47,22 @@ SDK. Building it needs:
 powershell -ExecutionPolicy Bypass -File tools\build-android.ps1   # unit tests + signed APK in dist\
 ```
 
-The output is one APK for 64-bit ARM, 32-bit ARM and x86_64: `dist\Armchro-<version>-android.apk`, its
-`.sha256` and `Armchro-<version>-android.manifest.json` (build identifier, package name, versionCode, signing
+The output is one APK for 64-bit ARM, 32-bit ARM and x86_64: `dist\Armkro-<version>-android.apk`, its
+`.sha256` and `Armkro-<version>-android.manifest.json` (build identifier, package name, versionCode, signing
 certificate). The script passes `-p:RuntimeIdentifier=android-arm64` only to get past a .NET 10 restore problem:
 a trimmed build without any RuntimeIdentifier makes restore look for a Windows Mono runtime pack that does not
 exist. The Android SDK still builds every ABI in the project's `RuntimeIdentifiers`, and the script checks that.
-Debug builds (`dotnet build src/Armchro.Android`) only run when they are deployed by Visual Studio or with
+Debug builds (`dotnet build src/Armkro.Android`) only run when they are deployed by Visual Studio or with
 `dotnet build -t:Install`. A plain `adb install` of a Debug APK closes immediately, because the code is
 deployed separately ("fast deployment").
 
 `tools/build-release.ps1` produces:
 
-- `publish\Armchro.exe` - self-contained, single file (no .NET needed on the target PC). It is
+- `publish\Armkro.exe` - self-contained, single file (no .NET needed on the target PC). It is
   ReadyToRun-compiled and deliberately not compressed (~147 MB): in measurements this started ~0.4 s
   faster and used ~70 MB less memory than the compressed variant; the zip is compressed anyway.
-- `dist\Armchro-<version>-win-x64.zip` - exe, installer, uninstaller, README, user guide, changelog
-- `dist\Armchro-<version>-win-x64.zip.sha256` - checksum
+- `dist\Armkro-<version>-win-x64.zip` - exe, installer, uninstaller, README, user guide, changelog
+- `dist\Armkro-<version>-win-x64.zip.sha256` - checksum
 
 ## Versioning
 
@@ -72,39 +72,39 @@ The version lives in `Directory.Build.props` (`<Version>`). Update it and `CHANG
 
 | Project | Target | Purpose |
 |---|---|---|
-| `src/Armchro.Core` | `net10.0-windows` class library | Settings, profiles, SQLite repositories, filter engine, security helpers, themes, sessions. No UI or WebView2 dependency, fully unit tested. |
-| `src/Armchro.App` | `net10.0-windows` WPF exe | Windows, tabs, WebView2 integration, internal web pages (embedded resources). |
-| `tests/Armchro.Tests` | xUnit | Tests for `Armchro.Core`. |
+| `src/Armkro.Core` | `net10.0-windows` class library | Settings, profiles, SQLite repositories, filter engine, security helpers, themes, sessions. No UI or WebView2 dependency, fully unit tested. |
+| `src/Armkro.App` | `net10.0-windows` WPF exe | Windows, tabs, WebView2 integration, internal web pages (embedded resources). |
+| `tests/Armkro.Tests` | xUnit | Tests for `Armkro.Core`. |
 
 ## Debugging tips
 
-- Logs: `%LOCALAPPDATA%\Armchro\Logs\armchro-YYYYMMDD.log` (Settings → About → Open log folder).
+- Logs: `%LOCALAPPDATA%\Armkro\Logs\armkro-YYYYMMDD.log` (Settings → About → Open log folder).
 - Developer tools for any page: F12. Engine task manager: menu → Engine task manager.
 - Startup: the log contains `Startup: <phase> at +<ms> ms` lines from process start to the first loaded page.
-- `ARMCHRO_UI_RENDER=software|hardware` overrides the interface rendering setting for one run.
-- Internal pages (new tab page, warning page) live in `src/Armchro.App/Assets/web` and are embedded into
+- `ARMKRO_UI_RENDER=software|hardware` overrides the interface rendering setting for one run.
+- Internal pages (new tab page, warning page) live in `src/Armkro.App/Assets/web` and are embedded into
   the exe; they are copied into each profile's `Web` folder at startup and served from the private host
-  `https://app.armchro.internal/`.
+  `https://app.armkro.internal/`.
 
 ## Performance tools
 
 | Script | Purpose |
 |---|---|
-| `tools/process-report.ps1 [-DataDir <dir>] [-SampleSeconds 5] [-Detail]` | Memory (private, working set) and CPU of every process of a running Armchro instance, grouped by role. |
-| `tools/startup-time.ps1 [-Runs 3] [-DataDir <dir>]` | Warm starts of `publish\Armchro.exe` with a test profile, time until the window exists. |
-| `tools/benchmark.ps1 [-Browsers Armchro,Chrome] [-Urls ...]` | Armchro vs Chrome / Edge with fresh profiles on the same pages; results in `benchmarks\`. |
+| `tools/process-report.ps1 [-DataDir <dir>] [-SampleSeconds 5] [-Detail]` | Memory (private, working set) and CPU of every process of a running Armkro instance, grouped by role. |
+| `tools/startup-time.ps1 [-Runs 3] [-DataDir <dir>]` | Warm starts of `publish\Armkro.exe` with a test profile, time until the window exists. |
+| `tools/benchmark.ps1 [-Browsers Armkro,Chrome] [-Urls ...]` | Armkro vs Chrome / Edge with fresh profiles on the same pages; results in `benchmarks\`. |
 
-Close Armchro before running `startup-time.ps1` or `benchmark.ps1`. Method and results:
+Close Armkro before running `startup-time.ps1` or `benchmark.ps1`. Method and results:
 [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Automatic updates (Windows)
 
-Armchro installs a build by itself only if its description is signed with the update key:
+Armkro installs a build by itself only if its description is signed with the update key:
 
-1. `tools\build-release.ps1` stamps the UTC build time into the program, writes `dist\armchro-win-x64.update.json` (build
-   number, sizes and SHA-256 of the zip and of Armchro.exe) and signs it (`.sig`) with `tools\sign-update.ps1`. Use
+1. `tools\build-release.ps1` stamps the UTC build time into the program, writes `dist\armkro-win-x64.update.json` (build
+   number, sizes and SHA-256 of the zip and of Armkro.exe) and signs it (`.sig`) with `tools\sign-update.ps1`. Use
    `-PublishDir <folder>` to leave the copy in `publish\`, which the developer's own shortcut opens, alone.
-2. Publish a (private) GitHub release with the zip, `armchro-win-x64.update.json` and `armchro-win-x64.update.json.sig`.
+2. Publish a (private) GitHub release with the zip, `armkro-win-x64.update.json` and `armkro-win-x64.update.json.sig`.
    Drafts and pre-releases are ignored.
 
 The key is a Windows key of the developer's account, created as not exportable (`tools\sign-update.ps1 -CreateKey`). It

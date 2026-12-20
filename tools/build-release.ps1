@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Builds, tests and packages an Armchro release.
+    Builds, tests and packages an Armkro release.
 .DESCRIPTION
     1. Runs the unit tests.
-    2. Publishes a self-contained single-file Armchro.exe (no .NET install needed on the target PC).
-    3. Creates dist\Armchro-<version>-win-x64.zip containing the exe, the installer scripts and the docs.
+    2. Publishes a self-contained single-file Armkro.exe (no .NET install needed on the target PC).
+    3. Creates dist\Armkro-<version>-win-x64.zip containing the exe, the installer scripts and the docs.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\build-release.ps1
 #>
@@ -21,19 +21,19 @@ Set-Location $root
 
 [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
 $version = $props.Project.PropertyGroup.Version | Select-Object -First 1
-Write-Host "Building Armchro $version" -ForegroundColor Cyan
+Write-Host "Building Armkro $version" -ForegroundColor Cyan
 
 if (-not $SkipTests) {
-    dotnet test tests/Armchro.Tests -c Release --nologo
+    dotnet test tests/Armkro.Tests -c Release --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
 }
 
 # Build identifier: the version plus a hash of the exact sources it is built from (every file under src\ except
 # build output, the installer scripts, Directory.Build.props and the solution). The same sources always give the
-# same identifier; it is stamped into Armchro.exe (product version) and the release manifest.
+# same identifier; it is stamped into Armkro.exe (product version) and the release manifest.
 $sourceFiles = @(Get-ChildItem (Join-Path $root 'src') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) +
                @(Get-ChildItem (Join-Path $root 'tools') -File -Filter *.ps1) +
-               @(Get-Item (Join-Path $root 'Directory.Build.props'), (Join-Path $root 'Armchro.slnx'))
+               @(Get-Item (Join-Path $root 'Directory.Build.props'), (Join-Path $root 'Armkro.slnx'))
 $sourceList = $sourceFiles | ForEach-Object {
     $relative = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $relative
@@ -47,22 +47,22 @@ $publishDir = if ($PublishDir) { [IO.Path]::GetFullPath($PublishDir) } else { Jo
 # UTC build time: automatic updates only ever go to a higher number.
 $buildNumber = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmm')
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
-dotnet publish src/Armchro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmchroTestHooks=false "-p:ArmchroBuildNumber=$buildNumber" "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))"
+dotnet publish src/Armkro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmkroTestHooks=false "-p:ArmkroBuildNumber=$buildNumber" "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))"
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
 # A release must never contain the end-to-end test automation channel.
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\verify-release.ps1') -Exe (Join-Path $publishDir 'Armchro.exe')
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\verify-release.ps1') -Exe (Join-Path $publishDir 'Armkro.exe')
 if ($LASTEXITCODE -ne 0) { throw 'The release executable contains test automation code.' }
 
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$stage = Join-Path $dist "Armchro-$version-win-x64"
+$stage = Join-Path $dist "Armkro-$version-win-x64"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
-Copy-Item (Join-Path $publishDir 'Armchro.exe') $stage
+Copy-Item (Join-Path $publishDir 'Armkro.exe') $stage
 # WebView2Loader.dll is extracted from the single file at runtime; copy any remaining native files just in case.
-Get-ChildItem $publishDir -File | Where-Object { $_.Name -ne 'Armchro.exe' -and $_.Extension -in '.dll' } | Copy-Item -Destination $stage
+Get-ChildItem $publishDir -File | Where-Object { $_.Name -ne 'Armkro.exe' -and $_.Extension -in '.dll' } | Copy-Item -Destination $stage
 Copy-Item (Join-Path $root 'tools\install.ps1') $stage
 Copy-Item (Join-Path $root 'tools\uninstall.ps1') $stage
 Copy-Item (Join-Path $root 'README.md') $stage
@@ -72,19 +72,19 @@ Copy-Item (Join-Path $root 'docs\USER_GUIDE.md') $stage
 
 # Release manifest: what this package is, what it was built from and with, and its signature status as measured
 # here (not assumed). Written before SHA256SUMS.txt so the checksums cover it.
-$exePath = Join-Path $stage 'Armchro.exe'
+$exePath = Join-Path $stage 'Armkro.exe'
 $signature = Get-AuthenticodeSignature -FilePath $exePath
-$webView2Sdk = ([xml](Get-Content (Join-Path $root 'src\Armchro.App\Armchro.App.csproj'))).Project.ItemGroup.PackageReference |
+$webView2Sdk = ([xml](Get-Content (Join-Path $root 'src\Armkro.App\Armkro.App.csproj'))).Project.ItemGroup.PackageReference |
     Where-Object { $_.Include -eq 'Microsoft.Web.WebView2' } | Select-Object -ExpandProperty Version -First 1
 $manifest = [ordered]@{
-    product               = 'Armchro'
+    product               = 'Armkro'
     version               = $version
     buildId               = $buildId
     buildNumber           = [long]$buildNumber
     builtUtc              = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     signed                = ($signature.Status -eq 'Valid')
     signatureStatus       = [string]$signature.Status
-    signatureNotice       = if ($signature.Status -eq 'Valid') { "Signed by $($signature.SignerCertificate.Subject)" } else { 'UNSIGNED BUILD: Armchro.exe has no digital signature. Verify the SHA-256 checksums before installing; Windows SmartScreen may warn when it is first run.' }
+    signatureNotice       = if ($signature.Status -eq 'Valid') { "Signed by $($signature.SignerCertificate.Subject)" } else { 'UNSIGNED BUILD: Armkro.exe has no digital signature. Verify the SHA-256 checksums before installing; Windows SmartScreen may warn when it is first run.' }
     exeProductVersion     = (Get-Item $exePath).VersionInfo.ProductVersion
     runtime               = 'win-x64, self-contained .NET ' + (dotnet --version)
     webView2Sdk           = $webView2Sdk
@@ -105,22 +105,22 @@ $sumLines = Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object {
 }
 [IO.File]::WriteAllLines((Join-Path $stage 'SHA256SUMS.txt'), [string[]]$sumLines)
 
-$zip = Join-Path $dist "Armchro-$version-win-x64.zip"
+$zip = Join-Path $dist "Armkro-$version-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 
 $exe = Get-Item $exePath
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-"{0}  {1}" -f $hash, (Split-Path $zip -Leaf) | Set-Content (Join-Path $dist "Armchro-$version-win-x64.zip.sha256") -Encoding ascii
+"{0}  {1}" -f $hash, (Split-Path $zip -Leaf) | Set-Content (Join-Path $dist "Armkro-$version-win-x64.zip.sha256") -Encoding ascii
 
 # The manifest next to the zip also records the zip's own checksum (which cannot be inside the zip).
 $outer = [ordered]@{ zip = (Split-Path $zip -Leaf); zipBytes = (Get-Item $zip).Length; zipSha256 = $hash; package = $manifest }
-[IO.File]::WriteAllText((Join-Path $dist "Armchro-$version-win-x64.release.json"), ($outer | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText((Join-Path $dist "Armkro-$version-win-x64.release.json"), ($outer | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
 
-# Description for automatic updates. Armchro trusts only its signature (tools\sign-update.ps1), not where it came from.
-$updateManifest = Join-Path $dist 'armchro-win-x64.update.json'
+# Description for automatic updates. Armkro trusts only its signature (tools\sign-update.ps1), not where it came from.
+$updateManifest = Join-Path $dist 'armkro-win-x64.update.json'
 $update = [ordered]@{
-    product       = 'Armchro'
+    product       = 'Armkro'
     platform      = 'win-x64'
     version       = $version
     buildId       = $buildId
@@ -136,7 +136,7 @@ Remove-Item "$updateManifest.sig" -Force -ErrorAction SilentlyContinue
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\sign-update.ps1') -Manifest $updateManifest
 if ($LASTEXITCODE -ne 0) { Write-Host 'No update signature: this build can be installed by hand but not offered as an automatic update.' -ForegroundColor Yellow }
 
-Write-Host ("Armchro.exe: {0:N1} MB, signature: {1}" -f ($exe.Length / 1MB), $signature.Status)
+Write-Host ("Armkro.exe: {0:N1} MB, signature: {1}" -f ($exe.Length / 1MB), $signature.Status)
 Write-Host ("Build ID:    {0}" -f $buildId)
 Write-Host ("Package:     {0}" -f $zip)
 Write-Host ("SHA-256:     {0}" -f $hash)

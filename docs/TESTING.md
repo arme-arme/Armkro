@@ -5,7 +5,7 @@
 Manual check on 2026-12-04 of the APK that was released (`Armchro-0.4.0-android.apk`, build
 `0.4.0+src.c9e74a155125`), on an **Android 15 emulator** (x86_64, Google APIs system image, Android System WebView
 124), driven with `adb`. Pages came from a local test server on the PC. The unit tests (215) cover the shared
-`Armchro.Core` code. There are no automated Android UI tests yet.
+`Armkro.Core` code. There are no automated Android UI tests yet.
 
 Checked and working:
 
@@ -38,19 +38,19 @@ light themes, TalkBack and keyboard accessibility, memory and battery use.
 
 ## End-to-end tests (0.3.0)
 
-`tests/Armchro.E2E` starts the real Armchro and drives it against a local web server on 127.0.0.1. Any
+`tests/Armkro.E2E` starts the real Armkro and drives it against a local web server on 127.0.0.1. Any
 hostname works there, so `a.localhost` and `b.localhost` are different sites. The tests need an interactive
-Windows session and the WebView2 Runtime, and they open Armchro windows while they run.
+Windows session and the WebView2 Runtime, and they open Armkro windows while they run.
 
 ```powershell
-dotnet build src/Armchro.App -c Debug -p:ArmchroTestHooks=true -o tests\.e2e-app
-dotnet test tests/Armchro.E2E
+dotnet build src/Armkro.App -c Debug -p:ArmkroTestHooks=true -o tests\.e2e-app
+dotnet test tests/Armkro.E2E
 ```
 
-The tests drive Armchro through a local automation pipe that exists **only** in this test build
-(`ARMCHRO_TESTHOOKS`, `src/Armchro.App/Testing`). Release builds are checked by `tools/verify-release.ps1`
+The tests drive Armkro through a local automation pipe that exists **only** in this test build
+(`ARMKRO_TESTHOOKS`, `src/Armkro.App/Testing`). Release builds are checked by `tools/verify-release.ps1`
 (run automatically by `tools/build-release.ps1`) to contain none of it. Each test uses its own temporary
-data folder, so a running Armchro is not affected. User typing is simulated as trusted input through the
+data folder, so a running Armkro is not affected. User typing is simulated as trusted input through the
 engine's DevTools input commands.
 
 | Test class | Covers |
@@ -62,16 +62,16 @@ engine's DevTools input commands.
 | `PrivacyTests` | Search suggestions: no cookies, no shared connections between profiles, no version in the user agent. |
 | `PortableTests` | Copies with different data folders run side by side; same folder forwards. |
 | `CrashRecoveryTests` | A page's process ended from outside (only that tab shows the crash panel; typed text in other tabs and profiles kept; graphics process restart harmless), the browser process ended (all tabs and windows kept, pages reload, blocking works afterwards), three failures in a minute (no restart loop), a frozen page (closing asks), a missing WebView2 Runtime (message, exit code 2, no data written). |
-| `ProfileCleanupTests` | Deleting profiles with files in use, links into another profile, Armchro ended in the middle of a deletion, and a damaged pending-deletion list: the other profiles' files, cookies and storage are never touched; everything left is finished at a later start. |
+| `ProfileCleanupTests` | Deleting profiles with files in use, links into another profile, Armkro ended in the middle of a deletion, and a damaged pending-deletion list: the other profiles' files, cookies and storage are never touched; everything left is finished at a later start. |
 | `AccessibilityTests` | Every control of the main window, its pop-ups, download rows, warning bars and tabs has a name (read through UI Automation peers, as screen readers do), is reachable with the keyboard and shows a focus ring; Tab and Shift+Tab through the toolbar. |
 | `DataCompatibilityTests` | A profile made by the real 0.2.0 release keeps its cookie, site storage, history, settings and open tab in 0.3.0, and 0.2.0 still opens the data after a rollback. |
 | `InstallerTests` | `install.ps1` / `uninstall.ps1` in a sandbox (temporary folders, throw-away registry key): install, update, downgrade refusal, rollback, damaged package, broken signature, signed → unsigned refusal, failed replacement undone, uninstall reporting, user data kept, foreign startup entry kept, missing browser engine reported (no entry, or an entry whose files are missing, as in Windows Sandbox). |
-| `ThemeTests` | Tab look applied while Armchro runs: the default theme keeps solid tabs; a custom theme with invisible tabs, the neon themes (see-through tabs, glow, accent title, frame gradient) and vertical tabs (accent bar) are drawn as set, and switching back leaves nothing of the neon look behind. (After 0.3.0.) |
+| `ThemeTests` | Tab look applied while Armkro runs: the default theme keeps solid tabs; a custom theme with invisible tabs, the neon themes (see-through tabs, glow, accent title, frame gradient) and vertical tabs (accent bar) are drawn as set, and switching back leaves nothing of the neon look behind. (After 0.3.0.) |
 | `UpdateTests` | Automatic updates with two real single-file builds (`tools\build-update-test.ps1` makes them first; the release comes from a folder and is signed with a test key): download, backup, replacement, restart with the same tabs and sign-ins, going back; a new build that cannot start is undone by itself; a changed package or a description signed with another key is refused. Not covered: the download from GitHub through `gh`. (0.5.0) |
 | `TabGroupTests` | Tab groups as the strip shows them: making, folding, moving tabs and groups, new and reopened tabs, restart; vertical list with titles and as icons. Dragging is tested through the code a drop calls, not with the mouse. (0.5.0) |
 | `SmokeTests` | Start, load a page, shut down cleanly. An address entered while the tab's page is still being created (right after startup and after Ctrl+T) is opened. That test was added in 0.4.0 and fails on 0.3.0. |
 
-`ManualSession` is not a test: with `ARMCHRO_E2E_MANUAL_DIR` set it keeps a test server and the test build
+`ManualSession` is not a test: with `ARMKRO_E2E_MANUAL_DIR` set it keeps a test server and the test build
 running for checks done by hand (SmartScreen's own Keep/Delete buttons), reading commands from `cmd.txt` and
 writing the download state to `state.json` in that folder.
 
@@ -92,23 +92,23 @@ powershell -ExecutionPolicy Bypass -File tools\sandbox-test.ps1
 
 Inside the sandbox, `tools\sandbox\clean-install-test.ps1` records which prerequisites exist (WebView2 Runtime,
 Edge, .NET), installs the package with `install.ps1` (and records whether it reported the runtime or said that
-Armchro cannot start yet), starts Armchro on example.com (it downloads the real filter
+Armkro cannot start yet), starts Armkro on example.com (it downloads the real filter
 lists), closes it, starts it again (session restore), uninstalls it with `-RemoveUserData` and checks what is
-left. Results (log, screenshots, Armchro's logs, `summary.json`) are written to `dist\sandbox-results\<time>`.
-If the sandbox has no WebView2 Runtime, the test records Armchro's message; `-InstallWebView2` lets it download
+left. Results (log, screenshots, Armkro's logs, `summary.json`) are written to `dist\sandbox-results\<time>`.
+If the sandbox has no WebView2 Runtime, the test records Armkro's message; `-InstallWebView2` lets it download
 Microsoft's runtime bootstrapper inside the sandbox (signature checked) and test again. Never run
 `clean-install-test.ps1` outside the sandbox: it installs into and removes data from the real user profile.
 
 ## Performance benchmarks (0.4.0)
 
-`tests/Armchro.Perf` measures startup, 1, 5 and 10 tabs, two profiles, sleeping and unloaded tabs, CPU (idle, page
+`tests/Armkro.Perf` measures startup, 1, 5 and 10 tabs, two profiles, sleeping and unloaded tabs, CPU (idle, page
 loads, a 200 MB download, tab switching, a minimized animation), low memory, opening and closing a tab 100 times,
 30 minutes idle and a one-hour browsing session. It also benchmarks the ad-blocking engine on its own and checks that
 two versions give the same result for every request of a 72,000-request set.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\perf-bench.ps1 -PrepareFixture -HooksExe <test build>\Armchro.exe   # once
-powershell -ExecutionPolicy Bypass -File tools\perf-bench.ps1 -Label v040 -ReleaseExe <release>\Armchro.exe -HooksExe <test build>\Armchro.exe -Scenarios tabs,profiles,sleep,cpu,lowmem,churn,idle,browse
+powershell -ExecutionPolicy Bypass -File tools\perf-bench.ps1 -PrepareFixture -HooksExe <test build>\Armkro.exe   # once
+powershell -ExecutionPolicy Bypass -File tools\perf-bench.ps1 -Label v040 -ReleaseExe <release>\Armkro.exe -HooksExe <test build>\Armkro.exe -Scenarios tabs,profiles,sleep,cpu,lowmem,churn,idle,browse
 powershell -ExecutionPolicy Bypass -File tools\perf-compare.ps1 -A v030 -B v040
 ```
 
@@ -128,7 +128,7 @@ name resolves to a local test server, so an address that is not blocked reaches 
 the PC. `--no-lists true` is the negative control: without the lists, every sample must reach the server.
 
 ```powershell
-dotnet tests\Armchro.Perf\bin\Release\net10.0-windows\Armchro.Perf.dll protection-check --exe <test build>\Armchro.exe --label v040 --out <dir> --fixture <list snapshot>
+dotnet tests\Armkro.Perf\bin\Release\net10.0-windows\Armkro.Perf.dll protection-check --exe <test build>\Armkro.exe --label v040 --out <dir> --fixture <list snapshot>
 ```
 
 Results and method: [PERFORMANCE_0.4.0.md](PERFORMANCE_0.4.0.md); raw results in `benchmarks/perf-0.4.0`.
@@ -137,17 +137,17 @@ Added for 0.4.1 ([PERFORMANCE_0.4.1.md](PERFORMANCE_0.4.1.md)):
 
 | Command | What it measures |
 |---|---|
-| `startup ... --update 3` | Also starts after an "update": the data folder has a compiled filter cache whose key no longer matches, so the lists are parsed (as after installing another Armchro version). |
-| `parse-profile --core <Armchro.Core.dll>` | The app's filter-engine start paths (`FilterListManager.BuildEngine` without a cache, the cache write, the start with a cache) for any version, in process: time, allocations, garbage collections and pauses, and the allocating types (sampled from the runtime's allocation events). |
-| `engine-dump --core <Armchro.Core.dll>` | Every rule of the engine built from the four lists, fresh and from its cache, as text. Two versions with identical dumps contain the same rules in the same order. |
+| `startup ... --update 3` | Also starts after an "update": the data folder has a compiled filter cache whose key no longer matches, so the lists are parsed (as after installing another Armkro version). |
+| `parse-profile --core <Armkro.Core.dll>` | The app's filter-engine start paths (`FilterListManager.BuildEngine` without a cache, the cache write, the start with a cache) for any version, in process: time, allocations, garbage collections and pauses, and the allocating types (sampled from the runtime's allocation events). |
+| `engine-dump --core <Armkro.Core.dll>` | Every rule of the engine built from the four lists, fresh and from its cache, as text. Two versions with identical dumps contain the same rules in the same order. |
 | `window-cost --exe <test build>` | The first main window's XAML load against later windows in the same process (one-time costs). |
 | `ui-thread --exe <test build> [--env NAME=value]` | The interface thread's CPU during the CPU scenario's 10 page loads, repeated in one session. |
-| `tests/Armchro.EngineBench` | `parse-profile` and `engine-dump` for any OS (no WPF), e.g. `dotnet publish tests/Armchro.EngineBench -r linux-x64 --self-contained` and run against an `Armchro.Core` built for `net10.0`. |
+| `tests/Armkro.EngineBench` | `parse-profile` and `engine-dump` for any OS (no WPF), e.g. `dotnet publish tests/Armkro.EngineBench -r linux-x64 --self-contained` and run against an `Armkro.Core` built for `net10.0`. |
 | `tools\sandbox-perf.ps1 [-InstallWebView2]` | Startup and tab benchmarks of 0.4.0 and 0.4.1 in Windows Sandbox with 3 GB of RAM (the sandbox downloads Microsoft's WebView2 Runtime only with `-InstallWebView2`). |
 
-Test builds also write a startup trace when `ARMCHRO_STARTUP_TRACE=<file>` is set (`{pid}` is replaced by the
+Test builds also write a startup trace when `ARMKRO_STARTUP_TRACE=<file>` is set (`{pid}` is replaced by the
 process id): every method compiled at run time, every type and assembly loaded, with the startup phase it fell in
-(`src/Armchro.App/Testing/StartupTrace.cs`). Release builds contain none of it.
+(`src/Armkro.App/Testing/StartupTrace.cs`). Release builds contain none of it.
 
 ## Automated unit tests
 
@@ -162,7 +162,7 @@ straightforward reference implementations on randomized rules and requests, and 
 loaded engine behaves exactly like a freshly built one; a damaged, truncated or foreign cache is never used; the key
 changes with list content, name, category and order; and the list manager writes, uses and rebuilds the cache.
 
-The 0.3.0 description: `dotnet test tests/Armchro.Tests` ran 213 xUnit tests against `Armchro.Core`: the 108 tests of 0.2.0 (one
+The 0.3.0 description: `dotnet test tests/Armkro.Tests` ran 213 xUnit tests against `Armkro.Core`: the 108 tests of 0.2.0 (one
 deliberately changed: invisible characters in file names now become a visible `_` instead of being removed)
 and 105 new ones (9 of them from the release-readiness phase) for URL credential stripping, download risk analysis and sanitizing, filter-list validation
 and updates, profile deletion (links, partial deletion, write-ahead marking, unsafe ids), tab lifecycle rules and cookie-less HTTP clients. The 108 tests from 0.2.0:
@@ -170,7 +170,7 @@ and updates, profile deletion (links, partial deletion, write-ahead marking, uns
 | Area | What is covered |
 |---|---|
 | Filter engine | `||host^` anchoring, compact `||host/path` rules (separators, end anchors, subdomains), hosts files and domain lists, wildcards, separators, start/end anchors, exceptions, `$important`, `$third-party` / `$~third-party`, resource types, `$domain=`, top-level documents never blocked by ad rules, malicious lists blocking documents, category switches, unsupported-rule skipping, non-HTTP URLs, page-level exceptions, element hiding (generic, specific, exceptions, entity rules), CSS-injection protection, built-in lists, token index, 20k lookups against 100k rules within 2 s |
-| Address bar | URL vs search decisions (domains, ports, IPv4/IPv6, localhost, file paths, schemes, `javascript:` never executed, URLs with spaces, `data:` URLs, `armchro://`), Google default, custom engine validation |
+| Address bar | URL vs search decisions (domains, ports, IPv4/IPv6, localhost, file paths, schemes, `javascript:` never executed, URLs with spaces, `data:` URLs, `armkro://`), Google default, custom engine validation |
 | Domains | registrable domain, third-party decisions, site lists, input normalisation |
 | Data | history record/search/suggest/top sites/delete, duplicate visit suppression, LIKE escaping, bookmarks CRUD and move rules, Netscape HTML export/import round trip, `javascript:` bookmarks rejected on import, permissions, downloads, security events, block statistics, database backup and automatic recovery from a corrupted file (also when the full integrity check is skipped) |
 | Settings | JSON round trip, damaged JSON recovery, backup zip export/import, theme validation and import errors, default filter lists |
@@ -181,7 +181,7 @@ and updates, profile deletion (links, partial deletion, write-ahead marking, uns
 Changes in 0.2.0 were checked by running the release build:
 
 - Profile isolation with the shared engine: a persistent cookie set in profile "Work" and another in
-  profile "School"; after closing Armchro each engine profile's cookie database contained only its own
+  profile "School"; after closing Armkro each engine profile's cookie database contained only its own
   cookie.
 - Opening a second profile's window while the first is open (one extra process, see PERFORMANCE.md).
 - Interface drawn in software: screenshot of the main window with a page loaded (tab strip, toolbar,
@@ -247,9 +247,9 @@ WebView2 runtime), so it could not be measured.
 
 | Browser | Startup (s) | Processes | Private memory (MB) | Working set (MB) | Idle CPU (%) |
 |---|---:|---:|---:|---:|---:|
-| Armchro 0.2.0 | 1.61 | 14 | 984 | 1024 | 0.69 |
+| Armkro 0.2.0 | 1.61 | 14 | 984 | 1024 | 0.69 |
 | Google Chrome | 0.65 * | 18 | 868 | 1493 | 0.78 |
-| Armchro 0.1.0 (earlier run) | ** | 14 | 1030 | 1071 | 0.81 |
+| Armkro 0.1.0 (earlier run) | ** | 14 | 1030 | 1071 | 0.81 |
 
 \* Chrome was already running with the user's normal profile, so its binaries were in the disk cache.
 \*\* The 0.1.0 run's startup value (5.3 s) is not comparable: the script then enumerated all Windows
@@ -257,10 +257,10 @@ processes through WMI on every 100 ms poll, which takes about a second on this P
 The script now polls the launched process directly. A second 0.2.0 run with the old poll measured 976 MB
 private memory (startup value discarded for the same reason).
 
-- Armchro uses ~116 MB more private memory than Chrome for the same five pages (0.1.0: ~150 MB more). The
-  engine processes are comparable because they are the same Chromium; the difference is Armchro's own
+- Armkro uses ~116 MB more private memory than Chrome for the same five pages (0.1.0: ~150 MB more). The
+  engine processes are comparable because they are the same Chromium; the difference is Armkro's own
   process (.NET runtime, WPF and ~54 MB of filter rules). The working set is ~470 MB lower than Chrome's.
-- Startup: Armchro's window appears ~1 s later than Chrome's. Phase breakdown and what was changed:
+- Startup: Armkro's window appears ~1 s later than Chrome's. Phase breakdown and what was changed:
   [PERFORMANCE.md](PERFORMANCE.md).
 
 ### Results for 0.1.0 (2026-12-03)
@@ -270,7 +270,7 @@ fresh temporary profiles; 45 s settle, 30 s CPU sample.
 
 | Browser | Startup (s) | Processes | Private memory (MB) | Working set (MB) | Idle CPU (%) |
 |---|---:|---:|---:|---:|---:|
-| Armchro 0.1.0 | 5.3 * | 14 | 1030 | 1071 | 0.81 |
+| Armkro 0.1.0 | 5.3 * | 14 | 1030 | 1071 | 0.81 |
 | Google Chrome | 0.69 ** | 18 | 881 | 1498 | 1.64 |
 
 \* Measured with the old polling method (see above) on the first launch of a freshly built executable.
@@ -279,17 +279,17 @@ Repeated launches with an existing profile measured 1.48–1.59 s to a visible w
 
 Interpretation of the 0.1.0 run, without overstating it:
 
-- Armchro uses about 150 MB more private memory than Chrome for the same pages. Most of the difference is
-  Armchro's own process (.NET runtime, WPF interface, and ≈57 MB of filter rules for ≈300,000 blocking
+- Armkro uses about 150 MB more private memory than Chrome for the same pages. Most of the difference is
+  Armkro's own process (.NET runtime, WPF interface, and ≈57 MB of filter rules for ≈300,000 blocking
   rules); its page processes are comparable to Chrome's because they are the same Chromium engine.
-- Armchro's working set was about 430 MB lower, and idle CPU was lower in this run (ad and tracker requests
+- Armkro's working set was about 430 MB lower, and idle CPU was lower in this run (ad and tracker requests
   are not loaded at all), but a single run is not statistically meaningful.
 - Startup is slower than Chrome's. Measured improvements made during this release: deferring the full
   filter-engine build until the window is idle and switching to an uncompressed ReadyToRun executable took
   warm startup from ≈2.2–2.8 s to ≈1.5 s; compact storage of malware URL rules and removing duplicated rule
-  text took the Armchro total from 1140 MB to 1030 MB private memory in the same benchmark.
+  text took the Armkro total from 1140 MB to 1030 MB private memory in the same benchmark.
 
-Warm-start measurement: `tools\startup-time.ps1` starts `Armchro.exe about:blank` three times with an
+Warm-start measurement: `tools\startup-time.ps1` starts `Armkro.exe about:blank` three times with an
 existing profile and times how long until the main window exists.
 
 Video playback, download and long background workloads are not part of the automated script; run them

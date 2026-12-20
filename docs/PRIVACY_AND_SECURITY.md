@@ -1,17 +1,17 @@
 # Privacy and security
 
-## What Armchro sends over the network by itself
+## What Armkro sends over the network by itself
 
-Besides the pages you visit, Armchro makes only these requests:
+Besides the pages you visit, Armkro makes only these requests:
 
 | Request | When | Data sent |
 |---|---|---|
-| Filter-list downloads (easylist.to, malware-filter.gitlab.io, and any list you add) | ~20 s after start, then when lists are older than 4 days | A plain HTTP GET with the user agent `ArmchroBrowser` (no version), no cookies. Nothing about your browsing. |
+| Filter-list downloads (easylist.to, malware-filter.gitlab.io, and any list you add) | ~20 s after start, then when lists are older than 4 days | A plain HTTP GET with the user agent `ArmkroBrowser` (no version), no cookies. Nothing about your browsing. |
 | Search suggestions | Only if you turn on **Show search suggestions while typing** (off by default), never in private windows | The text you type in the address bar, to your chosen search engine. No cookies are stored or sent, and each profile uses its own connections, so the search engine cannot link your profiles through these requests. |
-| Armchro updates (Windows, from 0.5.0) | On, every six hours; can be turned off | Asks GitHub for this repository's releases through the GitHub program (`gh`) signed in on the PC, so GitHub sees that account and the IP address. Armchro never reads or stores its access token. Nothing about browsing is sent. |
+| Armkro updates (Windows, from 0.5.0) | On, every six hours; can be turned off | Asks GitHub for this repository's releases through the GitHub program (`gh`) signed in on the PC, so GitHub sees that account and the IP address. Armkro never reads or stores its access token. Nothing about browsing is sent. |
 | Microsoft services used by the engine | Managed by WebView2 | SmartScreen reputation checks (Microsoft Defender SmartScreen) and engine component updates, as in Microsoft Edge. |
 
-Armchro has no telemetry, no analytics and no account system. History, bookmarks and settings never
+Armkro has no telemetry, no analytics and no account system. History, bookmarks and settings never
 leave your PC unless you export them.
 
 ## What is stored on your PC
@@ -20,7 +20,7 @@ leave your PC unless you export them.
   counts (domain and category only, never page addresses) in `profile.db`; settings; open tabs.
 - Cookies, site storage and cache: in the profile's Chromium data folder, managed by the engine.
 - Passwords: not saved unless you turn on **Offer to save passwords**; then the engine stores them
-  encrypted with Windows DPAPI. Armchro itself never stores passwords.
+  encrypted with Windows DPAPI. Armkro itself never stores passwords.
 - Filter lists, and since 0.4.0 their compiled form (`FilterLists\engine.cache`, about 19 MB). It contains only the
   lists' rules and nothing about your browsing.
 - Logs contain diagnostic messages and never full page addresses.
@@ -35,7 +35,7 @@ leave your PC unless you export them.
   rules, `$redirect`, `$csp`, `$removeparam`, `$popup`, scriptlets (`##+js`) and procedural cosmetic
   filters. The number of skipped lines is shown in the log.
 - YouTube video ads (Windows and Android): network rules cannot stop them (they come from the same servers as the
-  video), so Armchro has one fixed, built-in script instead of list scriptlets. It runs only on YouTube's own hosts
+  video), so Armkro has one fixed, built-in script instead of list scriptlets. It runs only on YouTube's own hosts
   (youtube.com, m., music., youtube-nocookie.com), removes the `adPlacements`, `adSlots` and `playerAds` fields from
   the player data, and hurries past an ad that still starts (Skip button, muted 16x playback; it never seeks). It is on
   when ad blocking is on. Pausing blocking for a site follows the page in the tab: a YouTube video embedded in a paused
@@ -65,14 +65,14 @@ leave your PC unless you export them.
 | Protection | Source |
 |---|---|
 | Sandboxing, site isolation, certificate validation, mixed-content blocking | Chromium (WebView2), unmodified |
-| Malicious page and download reputation | Microsoft Defender SmartScreen (always on; for programs it may hold, its Keep/Delete choice is shown in the engine's download panel; Armchro never decides for you) |
+| Malicious page and download reputation | Microsoft Defender SmartScreen (always on; for programs it may hold, its Keep/Delete choice is shown in the engine's download panel; Armkro never decides for you) |
 | Malware and phishing site lists | URLhaus and Phishing URL Blocklist (malware-filter project) |
 | Download malware scanning | Microsoft Defender (`MpCmdRun.exe`) when available |
-| Risky download warnings | Armchro's analysis: file types Windows runs or follows, double extensions, look-alike and invisible characters, the server's MIME type, program content behind a harmless name, programs inside ZIP files |
+| Risky download warnings | Armkro's analysis: file types Windows runs or follows, double extensions, look-alike and invisible characters, the server's MIME type, program content behind a harmless name, programs inside ZIP files |
 | Mark of the Web | Added to downloads so Windows and Office treat them as internet files |
 | Permission prompts | Camera, microphone, location, notifications, clipboard, sensors, MIDI, file editing, fonts, window management, automatic downloads |
 
-Armchro does **not** include an antivirus engine and does not claim complete protection. When Microsoft
+Armkro does **not** include an antivirus engine and does not claim complete protection. When Microsoft
 Defender is unavailable (for example because another antivirus product replaced it), downloads are shown
 as "not scanned".
 
@@ -81,12 +81,12 @@ as "not scanned".
 Every profile has its own engine profile (cookies, sign-ins such as different Google accounts, storage,
 IndexedDB, Cache Storage, service workers, permissions, HTTP authentication and HTTP cache), its own
 database and settings; nothing is shared, which the end-to-end tests verify. Deleting a profile closes its
-windows, asks the engine to delete its data and deletes its folder. The engine does not always finish its part when it exits, so Armchro removes whatever is left of the profile's cookies, cache and storage at its next start, before the engine runs; until then that data can still be on disk. If a
+windows, asks the engine to delete its data and deletes its folder. The engine does not always finish its part when it exits, so Armkro removes whatever is left of the profile's cookies, cache and storage at its next start, before the engine runs; until then that data can still be on disk. If a
 file is in use, the profile stays listed as "deletion not finished" and is removed at the next start.
 
 ## Android (0.4.0)
 
-The Android app uses the same blocker and lists, and sends the same Armchro traffic (filter-list downloads
+The Android app uses the same blocker and lists, and sends the same Armkro traffic (filter-list downloads
 only). The differences:
 
 - **Web engine:** Android System WebView (Chromium, updated by Google Play) instead of WebView2. Google Safe
@@ -102,11 +102,11 @@ only). The differences:
   page chooses.
 - **Storage:** app-private storage, excluded from Android cloud backup. Uninstalling removes everything.
 - **Resource types:** WebView does not report them, so the blocker guesses them (see [ANDROID.md](ANDROID.md)).
-- **Signing:** the APK is signed with Armchro's own key (not Google Play signing). Android shows a warning when
+- **Signing:** the APK is signed with Armkro's own key (not Google Play signing). Android shows a warning when
   you install it from a file.
 
 What was and was not tested on Android: see [TESTING.md](TESTING.md#android-040). Android is a new platform for
-Armchro and has had much less testing than the Windows app.
+Armkro and has had much less testing than the Windows app.
 
 ## Reporting problems
 

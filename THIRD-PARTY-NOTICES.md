@@ -1,13 +1,13 @@
 # Third-party notices
 
-Armchro's own code is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). It uses or
+Armkro's own code is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). It uses or
 ships the following components under their own licenses, all compatible with GPLv3:
 
 | Component | Used for | License |
 |---|---|---|
 | Microsoft.Web.WebView2 (SDK and loader) | Windows web engine bindings | BSD-3-Clause style (Microsoft Corporation) |
-| Microsoft Edge WebView2 Runtime | Windows web engine | Part of Windows / installed by Microsoft, not shipped by Armchro (a system library under GPLv3 section 1) |
-| Android System WebView | Android web engine | Part of Android, not shipped by Armchro |
+| Microsoft Edge WebView2 Runtime | Windows web engine | Part of Windows / installed by Microsoft, not shipped by Armkro (a system library under GPLv3 section 1) |
+| Android System WebView | Android web engine | Part of Android, not shipped by Armkro |
 | .NET runtime, WPF, System.Management | Runtime and libraries | MIT |
 | Microsoft.Data.Sqlite | Database access | MIT |
 | SQLitePCLRaw | SQLite bindings | Apache-2.0 |

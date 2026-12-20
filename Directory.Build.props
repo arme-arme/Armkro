@@ -1,11 +1,11 @@
 <Project>
   <PropertyGroup>
-    <Version>0.5.2</Version>
-    <AssemblyVersion>0.5.2.0</AssemblyVersion>
-    <FileVersion>0.5.2.0</FileVersion>
-    <Company>Armchro</Company>
-    <Product>Armchro Browser</Product>
-    <Copyright>Copyright © 2026 Armchro</Copyright>
+    <Version>0.6.0</Version>
+    <AssemblyVersion>0.6.0.0</AssemblyVersion>
+    <FileVersion>0.6.0.0</FileVersion>
+    <Company>Armkro</Company>
+    <Product>Armkro Browser</Product>
+    <Copyright>Copyright © 2026 Armkro</Copyright>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

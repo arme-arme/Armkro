@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Builds, signs and verifies the Armchro for Android APK.
+    Builds, signs and verifies the Armkro for Android APK.
 .DESCRIPTION
-    1. Runs the unit tests (the Android app shares Armchro.Core with the Windows app).
-    2. Builds src/Armchro.Android in Release (trimmed, ahead-of-time compiled, signed) as one APK for every ABI in
+    1. Runs the unit tests (the Android app shares Armkro.Core with the Windows app).
+    2. Builds src/Armkro.Android in Release (trimmed, ahead-of-time compiled, signed) as one APK for every ABI in
        the project's RuntimeIdentifiers: arm64-v8a (phones), armeabi-v7a (old 32-bit phones), x86_64 (emulator).
     3. Verifies the signature with apksigner, that the APK is not debuggable and that it contains every ABI.
-    4. Writes dist\Armchro-<version>-android.apk, its .sha256 file and a manifest.
+    4. Writes dist\Armkro-<version>-android.apk, its .sha256 file and a manifest.
 
     Needs a .NET 10 SDK with the "android" workload, the Android SDK (platform 36, build-tools 36) and JDK 17 or 21.
     The signing key stays outside the repository (default %USERPROFILE%\.armchro-signing); never commit it.
@@ -44,17 +44,17 @@ if (-not (Test-Path $keystore) -or -not (Test-Path $passwordFile) -or -not (Test
 
 [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
 $version = $props.Project.PropertyGroup.Version | Select-Object -First 1
-Write-Host "Building Armchro $version for Android" -ForegroundColor Cyan
+Write-Host "Building Armkro $version for Android" -ForegroundColor Cyan
 
 if (-not $SkipTests) {
-    dotnet test tests/Armchro.Tests -c Release --nologo
+    dotnet test tests/Armkro.Tests -c Release --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
 }
 
 # Same build identifier as tools/build-release.ps1: the version plus a hash of the exact sources.
 $sourceFiles = @(Get-ChildItem (Join-Path $root 'src') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) +
                @(Get-ChildItem (Join-Path $root 'tools') -File -Filter *.ps1) +
-               @(Get-Item (Join-Path $root 'Directory.Build.props'), (Join-Path $root 'Armchro.slnx'))
+               @(Get-Item (Join-Path $root 'Directory.Build.props'), (Join-Path $root 'Armkro.slnx'))
 $sourceList = $sourceFiles | ForEach-Object {
     $relative = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $relative
@@ -67,7 +67,7 @@ Write-Host "Build identifier: $buildId ($($sourceList.Count) source files)"
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $env:JAVA_HOME = $JavaHome
-foreach ($dir in @('src\Armchro.Android\bin\Release', 'src\Armchro.Android\obj\Release')) {
+foreach ($dir in @('src\Armkro.Android\bin\Release', 'src\Armkro.Android\obj\Release')) {
     $full = Join-Path $root $dir
     if (Test-Path $full) { Remove-Item $full -Recurse -Force }
 }
@@ -75,14 +75,14 @@ foreach ($dir in @('src\Armchro.Android\bin\Release', 'src\Armchro.Android\obj\R
 # One RuntimeIdentifier is passed only to get past an SDK restore problem: trimming without any RuntimeIdentifier
 # makes restore look for a Windows Mono runtime pack that does not exist for .NET 10. The Android SDK still builds
 # every ABI listed in the project's RuntimeIdentifiers into the one APK (checked below).
-& $Dotnet build src/Armchro.Android -c Release -f net10.0-android -p:RuntimeIdentifier=android-arm64 --nologo `
+& $Dotnet build src/Armkro.Android -c Release -f net10.0-android -p:RuntimeIdentifier=android-arm64 --nologo `
     "-p:AndroidSdkDirectory=$AndroidSdk" "-p:JavaSdkDirectory=$JavaHome" `
     "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))" `
     -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$keystore" -p:AndroidSigningKeyAlias=armchro `
     "-p:AndroidSigningStorePass=file:$passwordFile" "-p:AndroidSigningKeyPass=file:$keyPasswordFile"
 if ($LASTEXITCODE -ne 0) { throw 'Android build failed.' }
 
-$apk = Get-ChildItem (Join-Path $root 'src\Armchro.Android\bin\Release\net10.0-android') -Recurse -Filter '*-Signed.apk' | Select-Object -First 1
+$apk = Get-ChildItem (Join-Path $root 'src\Armkro.Android\bin\Release\net10.0-android') -Recurse -Filter '*-Signed.apk' | Select-Object -First 1
 if (-not $apk) { throw 'No signed APK was produced.' }
 
 $buildTools = Get-ChildItem (Join-Path $AndroidSdk 'build-tools') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
@@ -103,12 +103,12 @@ foreach ($required in 'arm64-v8a', 'armeabi-v7a', 'x86_64') {
 
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$target = Join-Path $dist "Armchro-$version-android.apk"
+$target = Join-Path $dist "Armkro-$version-android.apk"
 Copy-Item $apk.FullName $target -Force
 $hash = (Get-FileHash $target -Algorithm SHA256).Hash
 "{0}  {1}" -f $hash, (Split-Path $target -Leaf) | Set-Content "$target.sha256" -Encoding ascii
 [ordered]@{
-    product           = 'Armchro for Android'
+    product           = 'Armkro for Android'
     version           = $version
     buildId           = $buildId
     sourceTreeSha256  = $sourceHash
@@ -125,7 +125,7 @@ $hash = (Get-FileHash $target -Algorithm SHA256).Hash
     signatureSchemes  = $schemes
     distribution      = 'Sideload test release; not published on Google Play.'
     built             = (Get-Date).ToString('s')
-} | ConvertTo-Json | Set-Content (Join-Path $dist "Armchro-$version-android.manifest.json") -Encoding utf8
+} | ConvertTo-Json | Set-Content (Join-Path $dist "Armkro-$version-android.manifest.json") -Encoding utf8
 
 Write-Host ''
 Write-Host "APK:       $target" -ForegroundColor Green

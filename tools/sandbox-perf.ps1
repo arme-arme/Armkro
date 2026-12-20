@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Runs the startup and tab benchmarks of two Armchro builds (0.4.0 and 0.4.1) in Windows Sandbox with little memory.
+    Runs the startup and tab benchmarks of two Armkro builds (0.4.0 and 0.4.1) in Windows Sandbox with little memory.
 .DESCRIPTION
     A throw-away Windows (Windows Sandbox) with -MemoryMB of RAM gets, read-only: the private .NET runtime
     (%LOCALAPPDATA%\Armchro-dev\dotnet10), the benchmark harness, the filter-list snapshot and the release and test
@@ -32,13 +32,13 @@ if (Get-Process WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContin
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work = Join-Path $root "dist\sandbox-perf\$stamp"
-$inputDir = Join-Path $work 'ArmchroPerfInput'
-$results = Join-Path $work 'ArmchroPerfResults'
+$inputDir = Join-Path $work 'ArmkroPerfInput'
+$results = Join-Path $work 'ArmkroPerfResults'
 New-Item -ItemType Directory -Force $inputDir, $results | Out-Null
 
 # Everything the sandbox needs, copied so the mapped folder holds nothing else of this PC.
 robocopy $Dotnet (Join-Path $inputDir 'dotnet') /E /NFL /NDL /NJH /NJS /NP /XD sdk packs templates sdk-manifests | Out-Null
-robocopy (Join-Path $root 'tests\Armchro.Perf\bin\Release\net10.0-windows') (Join-Path $inputDir 'harness') /E /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy (Join-Path $root 'tests\Armkro.Perf\bin\Release\net10.0-windows') (Join-Path $inputDir 'harness') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $Perf 'fixtures') (Join-Path $inputDir 'fixtures') /E /NFL /NDL /NJH /NJS /NP | Out-Null
 foreach ($v in @(@('v040', '0.4.0'), @('v041', '0.4.1'))) {
     robocopy (Join-Path $Perf "builds\$($v[1])-release") (Join-Path $inputDir "$($v[0])\release") /E /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -65,11 +65,11 @@ $wsb = @"
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\ArmchroPerfInput\perf-in-sandbox.ps1</Command>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\ArmkroPerfInput\perf-in-sandbox.ps1</Command>
   </LogonCommand>
 </Configuration>
 "@
-$wsbPath = Join-Path $work 'armchro-perf.wsb'
+$wsbPath = Join-Path $work 'armkro-perf.wsb'
 [IO.File]::WriteAllText($wsbPath, $wsb, (New-Object Text.UTF8Encoding($false)))
 Write-Host "Results: $results"
 Start-Process $wsbPath
