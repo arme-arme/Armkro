@@ -121,7 +121,11 @@ public sealed class ArmchroInstance : IAsyncDisposable
     public async Task ReconnectAfterRestartAsync()
     {
         var old = Process!;
-        Assert.True(old.WaitForExit(30000), "Armchro did not close for the restart");
+        if (!old.WaitForExit(30000)) // no Assert here: tests/Armchro.Perf compiles this file too
+        {
+            throw new TimeoutException("Armchro did not close for the restart.");
+        }
+
         DisconnectPipe();
         await WaitAsync(async () =>
         {

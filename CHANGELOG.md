@@ -1,5 +1,18 @@
 # Version history
 
+## 0.5.1 - Updated libraries (Windows)
+
+- **Libraries:** WebView2 SDK 1.0.4370.26 → 1.0.4402.50 and Microsoft.Data.Sqlite 11.0.0 → 11.0.1. All packages are signed
+  and have no known vulnerabilities (checked 2026-12-20). The browser engine itself (the WebView2 Runtime) is separate
+  and is updated by Microsoft, not by this version.
+- Tests and CI only: System.Management 11.0.1, Microsoft.NET.Test.Sdk 18.13.0, coverlet.collector 10.1.1,
+  actions/checkout 7, actions/setup-dotnet 6.
+- Tests: 350/350 unit and 56/56 end-to-end; every sampled ad, tracker, malware and phishing address was blocked in the
+  running app. Startup against 0.5.0 (three alternating rounds on the 2-core laptop, medians): window 1234 → 1173 ms on a
+  normal start and 1322 → 1286 ms on a first start, memory 65 MB in both; no cost, and no gain claimed.
+- Not tested: Windows Sandbox, and the Android app with the new SQLite library (it was not rebuilt).
+- Fixed: the benchmark tool did not compile since 0.5.0.
+
 ## 0.5.0 - Automatic updates, tab groups, vertical tabs (Windows)
 
 Contains everything listed under 0.4.1 below, which was never released for Windows.

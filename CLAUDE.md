@@ -27,7 +27,7 @@ replaces the notes of the earlier chat sessions; read it before working.
 
 ## Current state (2026-12-20)
 
-- **Windows 0.5.0 (2026-12-20):** automatic updates, tab groups, vertical tabs finished. Armchro reads this repository's
+- **Windows 0.5.1 (2026-12-20):** 0.5.0 with updated libraries. **0.5.0:** automatic updates, tab groups, vertical tabs finished. Armchro reads this repository's
   private releases through `gh`; only builds signed with the update key (a non-exportable Windows key of the user,
   `tools\sign-update.ps1`) are installed. Every release for the PC therefore needs: `tools\build-release.ps1 -PublishDir
   <scratch folder>`, then a GitHub release with the zip, `dist\armchro-win-x64.update.json` and its `.sig` (docs/BUILD.md).
