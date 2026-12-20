@@ -52,8 +52,10 @@ public partial class SettingsWindow : Window
             }
 
             App.Services.Filters.StatusChanged -= OnFilterStatusChanged;
+            App.Services.Updates.Changed -= OnUpdateChanged;
         };
         App.Services.Filters.StatusChanged += OnFilterStatusChanged;
+        App.Services.Updates.Changed += OnUpdateChanged;
 
         PopulateStaticChoices();
         LoadAll();
@@ -146,7 +148,8 @@ public partial class SettingsWindow : Window
             BuildThemeCards();
             LoadThemeOptions();
             BuildFilterLists();
-            VersionText.Text = $"Version {App.Version}";
+            VersionText.Text = $"Version {App.Version} (build {UpdateService.BuildId.Split("+src.")[^1]})";
+            ShowUpdateState();
             string engineVersion;
             try
             {
@@ -163,7 +166,7 @@ public partial class SettingsWindow : Window
                 $"Windows: {Environment.OSVersion.VersionString}\n" +
                 $"Data folder: {AppPaths.Root}\n\n" +
                 "Armchro never collects or sends your browsing history or personal data. Network requests made by the browser itself: " +
-                "filter-list updates (from the list publishers) and, only if you turn them on, search suggestions.";
+                "filter-list updates (from the list publishers), a check for Armchro updates on GitHub every six hours (with the GitHub account signed in on this PC; switch it off above) and, only if you turn them on, search suggestions.";
         }
         finally
         {
@@ -964,6 +967,48 @@ public partial class SettingsWindow : Window
     }
 
     private void OpenProfileFolder_Click(object sender, RoutedEventArgs e) => OpenFolder(_context.Directory);
+
+    // ------------------------------------------------------------------ updates
+
+    private void OnUpdateChanged(object? sender, EventArgs e) => ShowUpdateState();
+
+    private void ShowUpdateState()
+    {
+        var updates = App.Services.Updates;
+        UpdateStatus.Text = updates.Status;
+        UpdateCheckButton.IsEnabled = updates.Phase is UpdatePhase.Idle or UpdatePhase.Ready;
+        UpdateRestartButton.Visibility = updates.Phase == UpdatePhase.Ready ? Visibility.Visible : Visibility.Collapsed;
+        AutomaticUpdatesBox.IsChecked = App.Services.Settings.AutomaticUpdates;
+        var previous = updates.Files.PreviousBuild();
+        GoBackPanel.Visibility = previous is null ? Visibility.Collapsed : Visibility.Visible;
+        if (previous is { } p)
+        {
+            GoBackButton.Content = $"Go back to version {p.Info.Version} (replaced {p.Info.Created.LocalDateTime:d})";
+            GoBackDataBox.Visibility = p.HasData ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateCheck_Click(object sender, RoutedEventArgs e) => _ = App.Services.Updates.CheckAsync();
+
+    private void UpdateRestart_Click(object sender, RoutedEventArgs e) => _ = App.Services.Updates.RestartAsync(_owner);
+
+    private void AutomaticUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        App.Services.Settings.AutomaticUpdates = AutomaticUpdatesBox.IsChecked == true;
+        App.Services.SaveAppSettings();
+    }
+
+    private void GoBack_Click(object sender, RoutedEventArgs e)
+    {
+        var restoreData = GoBackDataBox.IsVisible && GoBackDataBox.IsChecked == true;
+        var message = restoreData
+            ? "Armchro restarts with the previous version and your browsing data from before the update. Bookmarks, history and sign-ins from after the update are set aside for two weeks (Open data folder, Updates)."
+            : "Armchro restarts with the previous version. Your tabs, bookmarks, history and settings stay as they are now.";
+        if (Dialogs.Confirm(this, "Go back to the previous version?", message, "Go back", danger: restoreData))
+        {
+            _ = App.Services.Updates.GoBackAsync(_owner, restoreData);
+        }
+    }
 
     private void OpenLogs_Click(object sender, RoutedEventArgs e) => OpenFolder(AppPaths.LogsDir);
 

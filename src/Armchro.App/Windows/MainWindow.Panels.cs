@@ -62,18 +62,27 @@ public partial class MainWindow
 
     private void Tab_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(typeof(BrowserTab)) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Effects = e.Data.GetDataPresent(typeof(BrowserTab)) || e.Data.GetDataPresent(typeof(TabGroup)) ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void Tab_Drop(object sender, DragEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: BrowserTab target } && e.Data.GetData(typeof(BrowserTab)) is BrowserTab dragged
-            && dragged != target && Tabs.Contains(dragged))
+        if (sender is not FrameworkElement { Tag: BrowserTab target })
         {
-            Tabs.Move(Tabs.IndexOf(dragged), Tabs.IndexOf(target));
-            e.Handled = true;
+            return;
         }
+
+        if (e.Data.GetData(typeof(BrowserTab)) is BrowserTab dragged)
+        {
+            DropTabOn(dragged, target);
+        }
+        else if (e.Data.GetData(typeof(TabGroup)) is TabGroup group && Groups.Contains(group))
+        {
+            MoveGroup(group, target);
+        }
+
+        e.Handled = true;
     }
 
     private void Tab_MouseUp(object sender, MouseButtonEventArgs e)
@@ -130,7 +139,7 @@ public partial class MainWindow
             menu.Items.Add(item);
         }
 
-        Add("New tab to the right", string.Empty, () => CreateTab(NewTabTarget(), activate: true, index: Tabs.IndexOf(tab) + 1));
+        Add("New tab to the right", string.Empty, () => CreateTab(NewTabTarget(), activate: true, index: Tabs.IndexOf(tab) + 1, group: tab.Group));
         Add("Reload", "F5", () =>
         {
             ActivateTab(tab);
@@ -139,6 +148,7 @@ public partial class MainWindow
         Add("Duplicate", string.Empty, () => CreateTab(tab.Url.Length > 0 ? tab.Url : tab.PendingUrl, activate: true, opener: tab));
         Add(tab.IsPinned ? "Unpin" : "Pin", string.Empty, () =>
         {
+            RemoveFromGroup(tab);
             tab.IsPinned = !tab.IsPinned;
             var pinnedCount = Tabs.Count(t => t.IsPinned && t != tab);
             Tabs.Move(Tabs.IndexOf(tab), tab.IsPinned ? pinnedCount : Math.Max(pinnedCount, Tabs.Count - 1));
@@ -146,6 +156,7 @@ public partial class MainWindow
         });
         Add(tab.IsMuted ? "Unmute site" : "Mute tab", string.Empty, () => ToggleMute(tab));
         menu.Items.Add(new Separator());
+        AddGroupItems(menu, tab);
         Add("Put to sleep", string.Empty, () => _ = SleepTabAsync(tab), !tab.IsActive && tab.Lifecycle == TabLifecycle.Live);
         Add("Unload (free memory)", string.Empty, () => _ = RequestUnloadTabAsync(tab), !tab.IsActive && tab.WebView != null);
         menu.Items.Add(new Separator());
@@ -154,6 +165,8 @@ public partial class MainWindow
         Add("Close tabs to the right", string.Empty, () => RequestCloseTabs(Tabs.Skip(Tabs.IndexOf(tab) + 1).Where(t => !t.IsPinned).ToList()),
             Tabs.IndexOf(tab) < Tabs.Count - 1);
         Add("Reopen closed tab", "Ctrl+Shift+T", ReopenClosedTab, Context.Session.RecentlyClosed.Count > 0);
+        menu.Items.Add(new Separator());
+        Add(Settings.Appearance.TabPosition == TabPosition.Top ? "Show tabs vertically" : "Show tabs on top", "Ctrl+Shift+,", ToggleVerticalTabs);
         menu.IsOpen = true;
         e.Handled = true;
     }
@@ -282,6 +295,9 @@ public partial class MainWindow
                 case Key.S when shift:
                     ToggleSidebar();
                     break;
+                case Key.OemComma when shift:
+                    ToggleVerticalTabs();
+                    break;
                 case Key.I when shift:
                     _activeTab?.WebView.LiveCore()?.OpenDevToolsWindow();
                     break;
@@ -404,23 +420,9 @@ public partial class MainWindow
             return;
         }
 
-        var index = (Tabs.IndexOf(_activeTab) + delta + Tabs.Count) % Tabs.Count;
-        ActivateTab(Tabs[index]);
-    }
-
-    private void MoveActiveTab(int delta)
-    {
-        if (_activeTab is null)
-        {
-            return;
-        }
-
-        var index = Tabs.IndexOf(_activeTab);
-        var target = Math.Clamp(index + delta, 0, Tabs.Count - 1);
-        if (target != index)
-        {
-            Tabs.Move(index, target);
-        }
+        var visible = Tabs.Where(t => !IsHidden(t)).ToList(); // tabs of folded groups are skipped
+        var index = (visible.IndexOf(_activeTab) + delta + visible.Count) % visible.Count;
+        ActivateTab(visible[index]);
     }
 
     private void SelectTabByNumber(int index)
@@ -478,6 +480,7 @@ public partial class MainWindow
 
         menu.Items.Add(recent);
         menu.Items.Add(new Separator());
+        menu.Items.Add(Item(Settings.Appearance.TabPosition == TabPosition.Top ? "Vertical tabs" : "Tabs on top", Glyphs.Sidebar, "Ctrl+Shift+,", ToggleVerticalTabs));
         menu.Items.Add(Item($"Zoom in ({_activeTab?.ZoomText ?? "100%"})", Glyphs.ZoomIn, "Ctrl++", () => Zoom(1), core != null));
         menu.Items.Add(Item("Zoom out", Glyphs.ZoomOut, "Ctrl+-", () => Zoom(-1), core != null));
         menu.Items.Add(Item(IsFullscreen ? "Exit full screen" : "Full screen", Glyphs.FullScreen, "F11", ToggleFullscreen));

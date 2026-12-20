@@ -193,6 +193,11 @@ public sealed class ProfileContext : IDisposable
     /// <summary>Saves the open (non-private) windows and their tabs.</summary>
     public void SaveSession(MainWindow? closingLastWindow = null)
     {
+        if (_services.SessionsFrozen)
+        {
+            return;
+        }
+
         using var perf = Infrastructure.UiPerf.Measure("session save");
         var windows = Windows.Where(w => !w.IsPrivate && (closingLastWindow != null || !w.IsClosing)).ToList();
         if (windows.Count == 0 && closingLastWindow is null)

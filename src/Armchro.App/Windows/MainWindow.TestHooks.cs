@@ -26,6 +26,7 @@ public partial class MainWindow
             ["hasWebView"] = t.WebView.LiveCore() != null,
             ["active"] = t.IsActive,
             ["pinned"] = t.IsPinned,
+            ["group"] = t.Group?.Name,
             ["loading"] = t.IsLoading,
             ["audio"] = t.IsPlayingAudio,
             ["blocked"] = t.BlockedCount,
@@ -274,6 +275,115 @@ public partial class MainWindow
                 return Context.Theme.Id;
             case "tab-look":
                 return TestTabLook();
+            case "strip": // what the visible tab strip really shows, and how wide
+            {
+                UpdateLayout();
+                var strip = TabStripArea.IsVisible ? (System.Windows.Controls.ItemsControl)TabStrip : VerticalTabStrip;
+                var items = new JsonArray();
+                foreach (var item in strip.Items)
+                {
+                    var container = (System.Windows.FrameworkElement)strip.ItemContainerGenerator.ContainerFromItem(item);
+                    var texts = Infrastructure.A11y.Descendants(container).OfType<System.Windows.Controls.TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0);
+                    items.Add(new JsonObject
+                    {
+                        ["kind"] = item is TabGroup ? "group" : "tab",
+                        ["text"] = string.Join("|", texts.Where(t => t.Name != "Fallback" && t.Text.Any(c => c < 0xE000)).Select(t => t.Text)),
+                        ["name"] = item.ToString(),
+                        ["line"] = Infrastructure.A11y.Descendants(container).OfType<System.Windows.Shapes.Rectangle>().FirstOrDefault(r => r.Name == "GroupLine" && r.IsVisible)?.Fill?.ToString(),
+                        ["width"] = container.ActualWidth,
+                    });
+                }
+
+                return new JsonObject
+                {
+                    ["strip"] = strip.Name,
+                    ["items"] = items,
+                    ["panelWidth"] = VerticalTabsPanel.IsVisible ? VerticalTabsPanel.ActualWidth : 0,
+                };
+            }
+
+            case "group":
+            {
+                var tab = TestTab(request);
+                var group = request["group"]?.GetValue<string>() is { } wanted ? Groups.FirstOrDefault(g => g.Name == wanted) : null;
+                switch (request["op"]!.GetValue<string>())
+                {
+                    case "new":
+                        AddToNewGroup(tab, request["name"]!.GetValue<string>());
+                        break;
+                    case "add":
+                        AddToGroup(tab, group!);
+                        break;
+                    case "remove":
+                        RemoveFromGroup(tab);
+                        break;
+                    case "ungroup":
+                        Ungroup(group!);
+                        break;
+                    case "new-tab":
+                        NewTabInGroup(group!);
+                        break;
+                    case "click": // the label, through its automation interface
+                    {
+                        UpdateLayout();
+                        var strip = TabStripArea.IsVisible ? (System.Windows.Controls.ItemsControl)TabStrip : VerticalTabStrip;
+                        var button = Infrastructure.A11y.Descendants(strip.ItemContainerGenerator.ContainerFromItem(group)).OfType<System.Windows.Controls.Button>().First();
+                        ((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(button)
+                            .GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)!).Invoke();
+                        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle); // the click arrives as an event
+                        break;
+                    }
+
+                    case "drop-tab":
+                        DropTabOn(tab, Tabs[request["target"]!.GetValue<int>()]);
+                        break;
+                    case "drop-group":
+                        MoveGroup(group!, Tabs[request["target"]!.GetValue<int>()]);
+                        break;
+                    case "move":
+                        MoveActiveTab(request["delta"]!.GetValue<int>());
+                        break;
+                    case "cycle":
+                        CycleTab(request["delta"]!.GetValue<int>());
+                        break;
+                    case "reopen":
+                        ReopenClosedTab();
+                        break;
+                }
+
+                return true;
+            }
+
+            case "vertical-tabs":
+                if (request["compact"] is not null)
+                {
+                    VerticalTabsToggle_Click(this, new System.Windows.RoutedEventArgs());
+                }
+                else
+                {
+                    ToggleVerticalTabs();
+                }
+
+                return true;
+            case "update-check":
+                return await App.Services.Updates.CheckAsync();
+            case "update-state":
+                return new JsonObject
+                {
+                    ["pid"] = Environment.ProcessId,
+                    ["phase"] = App.Services.Updates.Phase.ToString(),
+                    ["status"] = App.Services.Updates.Status,
+                    ["buildNumber"] = Services.UpdateService.BuildNumber,
+                    ["previous"] = App.Services.Updates.Files.PreviousBuild()?.Info.BuildNumber,
+                    ["previousHasData"] = App.Services.Updates.Files.PreviousBuild()?.HasData,
+                    ["confirmed"] = App.Services.Updates.Files.ReadInstalled().Confirmed,
+                };
+            case "update-restart":
+                _ = App.Services.Updates.RestartAsync(this);
+                return true;
+            case "update-go-back":
+                _ = App.Services.Updates.GoBackAsync(this, request["data"]?.GetValue<bool>() == true);
+                return true;
             case "open-settings":
                 OpenSettings(request["section"]?.GetValue<string>());
                 return true;

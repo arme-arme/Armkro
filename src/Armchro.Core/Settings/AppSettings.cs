@@ -23,6 +23,9 @@ public sealed class AppSettings
 
     public bool StartWithWindows { get; set; }
 
+    /// <summary>Look for new signed Armchro builds, download them in the background and install them when Armchro closes (Windows).</summary>
+    public bool AutomaticUpdates { get; set; } = true;
+
     public int FilterListUpdateIntervalHours { get; set; } = 96;
 
     public List<FilterListSubscription> FilterLists { get; set; } = new();

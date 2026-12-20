@@ -54,7 +54,7 @@ The modules named in the original specification map to code as follows:
 |---|---|
 | BrowserCore | `MainWindow.Tabs.cs` (engine creation and events), `WebAssets`, `Omnibox` |
 | ProfileManager | `Core/Profiles/ProfileManager.cs`, `App/Services/ProfileContext.cs` |
-| TabManager | `MainWindow.Tabs.cs`, `Browser/BrowserTab.cs`, `Core/Sessions` |
+| TabManager | `MainWindow.Tabs.cs`, `MainWindow.Groups.cs` (tab groups, vertical list), `Browser/BrowserTab.cs`, `Core/Sessions` |
 | ThemeManager | `App/Theming/ThemeManager.cs`, `Controls.xaml`, `Core/Themes` |
 | PrivacyManager | `Core/Privacy/*`, `App/Services/ContentBlocker.cs` |
 | SecurityManager | `Core/Security/*`, `Browser/SiteSecurity.cs`, permission handling in `MainWindow.Tabs.cs` |
@@ -63,7 +63,7 @@ The modules named in the original specification map to code as follows:
 | DownloadManager | `App/Services/DownloadService.cs`, `Core/Data/DownloadRepository.cs` |
 | SettingsManager | `Core/Settings/*`, `SettingsWindow` |
 | DatabaseManager | `Core/Data/ProfileDatabase.cs` and repositories |
-| UpdateManager | Not implemented in 0.1.0 (see ROADMAP); filter lists have their own updater |
+| UpdateManager | `Core/Updates/*` (signed manifest, staging, installer), `Services/UpdateService.cs`; filter lists have their own updater |
 
 ## Profiles and isolation
 

@@ -96,3 +96,17 @@ The version lives in `Directory.Build.props` (`<Version>`). Update it and `CHANG
 
 Close Armchro before running `startup-time.ps1` or `benchmark.ps1`. Method and results:
 [PERFORMANCE.md](PERFORMANCE.md).
+
+## Automatic updates (Windows)
+
+Armchro installs a build by itself only if its description is signed with the update key:
+
+1. `tools\build-release.ps1` stamps the UTC build time into the program, writes `dist\armchro-win-x64.update.json` (build
+   number, sizes and SHA-256 of the zip and of Armchro.exe) and signs it (`.sig`) with `tools\sign-update.ps1`. Use
+   `-PublishDir <folder>` to leave the copy in `publish\`, which the developer's own shortcut opens, alone.
+2. Publish a (private) GitHub release with the zip, `armchro-win-x64.update.json` and `armchro-win-x64.update.json.sig`.
+   Drafts and pre-releases are ignored.
+
+The key is a Windows key of the developer's account, created as not exportable (`tools\sign-update.ps1 -CreateKey`). It
+cannot be backed up: on a new PC create a new one, put its public half into `UpdateKeys` and install that build once by
+hand. It is separate from the Android key and is not a code-signing certificate.

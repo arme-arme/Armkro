@@ -14,7 +14,14 @@
          runtime compiled hot methods twice in the background and used up to 4.4 s of CPU per 20 page loads in the
          first minutes (see docs/PERFORMANCE.md); without it, ~0.3 s once warm, with the same startup time. -->
     <TieredPGO>false</TieredPGO>
+    <!-- UTC build time (yyyyMMddHHmm), set by tools/build-release.ps1. Automatic updates only go to a higher number; 0
+         marks a development build, which never updates itself. -->
+    <ArmchroBuildNumber Condition="'$(ArmchroBuildNumber)' == ''">0</ArmchroBuildNumber>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ArmchroBuildNumber" Value="$(ArmchroBuildNumber)" />
+  </ItemGroup>
 
   <!-- End-to-end test build only (tests/Armchro.E2E): adds a local automation pipe. Never set for releases;
        tools/build-release.ps1 verifies that the published exe does not contain it. -->

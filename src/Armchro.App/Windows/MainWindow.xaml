@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:b="clr-namespace:Armchro.App.Browser"
         xmlns:s="clr-namespace:Armchro.App.Services"
+        xmlns:i="clr-namespace:Armchro.App.Infrastructure"
         Style="{StaticResource ThemedWindow}"
         Background="{DynamicResource FrameBrush}"
         Title="Armchro" Width="1280" Height="820" MinWidth="560" MinHeight="360"
@@ -73,6 +74,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Rectangle x:Name="GroupLine" Grid.ColumnSpan="4" Height="2" VerticalAlignment="Bottom" Margin="-6,0,-1,0" RadiusX="1" RadiusY="1" Fill="{Binding Group.Brush}" IsHitTestVisible="False" />
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TabIconTemplate}" VerticalAlignment="Center" />
                     <TextBlock x:Name="TitleText" Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="8,0,4,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
@@ -106,8 +108,77 @@
                     <Setter TargetName="AudioButton" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="TabRoot" Property="Padding" Value="13,0,0,0" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
+                    <Setter TargetName="GroupLine" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Labels of tab groups: a coloured chip in the strip, a coloured row in the vertical list. Dark text fits all group colours. -->
+        <Style x:Key="GroupChip" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="i:A11y.FocusFromKeyboardOnly" Value="True" />
+            <Setter Property="Foreground" Value="#202124" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusSmall}" Padding="8,0" MinWidth="22">
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSizeSmall}" MaxWidth="160" TextTrimming="CharacterEllipsis"
+                                       Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GroupRow" TargetType="Button" BasedOn="{StaticResource GroupChip}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,0">
+                            <Grid VerticalAlignment="Center">
+                                <DockPanel x:Name="Full">
+                                    <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{DynamicResource IconFont}" FontSize="10"
+                                               Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="Short" Text="{Binding Initial}" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE76C;" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding DataContext.VerticalTabsCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                <Setter TargetName="Full" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Short" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Bd" Property="Padding" Value="0" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="HorizontalGroupTemplate" DataType="{x:Type b:TabGroup}">
+            <Button AllowDrop="True" Margin="5,0,3,0" Height="22" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"
+                    Style="{StaticResource GroupChip}" Background="{Binding Brush}" ToolTip="{Binding AccessibleName}" AutomationProperties.Name="{Binding AccessibleName}"
+                    Click="Group_Click" ContextMenuOpening="Group_ContextMenuOpening" PreviewMouseLeftButtonDown="Group_PreviewMouseLeftButtonDown"
+                    PreviewMouseMove="Group_PreviewMouseMove" Drop="Group_Drop" DragOver="Tab_DragOver" SizeChanged="Group_SizeChanged">
+                <Button.ContextMenu>
+                    <ContextMenu />
+                </Button.ContextMenu>
+            </Button>
+        </DataTemplate>
+        <i:StripTemplateSelector x:Key="HorizontalItems" Tab="{StaticResource HorizontalTabTemplate}" Group="{StaticResource HorizontalGroupTemplate}" />
 
         <!-- Vertical tab -->
         <DataTemplate x:Key="VerticalTabTemplate" DataType="{x:Type b:BrowserTab}">
@@ -124,6 +195,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Rectangle x:Name="GroupLine" Grid.ColumnSpan="4" Width="3" HorizontalAlignment="Left" Margin="-8,4,0,4" RadiusX="1.5" RadiusY="1.5" Fill="{Binding Group.Brush}" IsHitTestVisible="False" />
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TabIconTemplate}" VerticalAlignment="Center" />
                     <TextBlock x:Name="TitleText" Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="10,0,4,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
@@ -153,8 +225,29 @@
                 <DataTrigger Binding="{Binding IsPinned}" Value="True">
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
+                    <Setter TargetName="GroupLine" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.VerticalTabsCompact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter TargetName="TitleText" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="AudioButton" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="TabRoot" Property="Padding" Value="8,0,0,0" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <DataTemplate x:Key="VerticalGroupTemplate" DataType="{x:Type b:TabGroup}">
+            <Button AllowDrop="True" Margin="6,4,6,1" Height="{DynamicResource ControlHeight}"
+                    Style="{StaticResource GroupRow}" Background="{Binding Brush}" ToolTip="{Binding AccessibleName}" AutomationProperties.Name="{Binding AccessibleName}"
+                    Click="Group_Click" ContextMenuOpening="Group_ContextMenuOpening" PreviewMouseLeftButtonDown="Group_PreviewMouseLeftButtonDown"
+                    PreviewMouseMove="Group_PreviewMouseMove" Drop="Group_Drop" DragOver="Tab_DragOver" SizeChanged="Group_SizeChanged">
+                <Button.ContextMenu>
+                    <ContextMenu />
+                </Button.ContextMenu>
+            </Button>
+        </DataTemplate>
+        <i:StripTemplateSelector x:Key="VerticalItems" Tab="{StaticResource VerticalTabTemplate}" Group="{StaticResource VerticalGroupTemplate}" />
 
         <!-- Download row (popup and sidebar) -->
         <DataTemplate x:Key="DownloadTemplate" DataType="{x:Type s:DownloadItem}">
@@ -251,7 +344,7 @@
                     </Grid.ColumnDefinitions>
                     <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                   PreviewMouseWheel="TabScroller_PreviewMouseWheel" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <ItemsControl x:Name="TabStrip" Focusable="False" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource HorizontalTabTemplate}" VerticalAlignment="Bottom">
+                        <ItemsControl x:Name="TabStrip" Focusable="False" ItemsSource="{Binding StripItems}" ItemTemplateSelector="{StaticResource HorizontalItems}" VerticalAlignment="Bottom">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />
@@ -420,17 +513,30 @@
                 <!-- Vertical tabs -->
                 <Border x:Name="VerticalTabsPanel" DockPanel.Dock="Left" Width="240" Background="{DynamicResource FrameBrush}"
                         BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Visibility="Collapsed">
+                    <Grid>
                     <DockPanel>
-                        <Button DockPanel.Dock="Top" Style="{StaticResource RowButton}" Margin="6,6,6,4" Click="NewTab_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="2,0,10,0" />
-                                <TextBlock Text="New tab" />
-                            </StackPanel>
-                        </Button>
+                        <DockPanel DockPanel.Dock="Top" Margin="6,6,6,4">
+                            <Button x:Name="VerticalTabsToggle" Style="{StaticResource IconButton}" Content="&#xE700;" Click="VerticalTabsToggle_Click" ToolTip="Shrink the tab list to icons" />
+                            <Button Style="{StaticResource RowButton}" Click="NewTab_Click" ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab (Ctrl+T)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="2,0,0,0" />
+                                    <TextBlock x:Name="VerticalNewTabText" Text="New tab" Margin="10,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="VerticalTabStrip" Focusable="False" ItemsSource="{Binding Tabs}" ItemTemplate="{StaticResource VerticalTabTemplate}" />
+                            <ItemsControl x:Name="VerticalTabStrip" Focusable="False" ItemsSource="{Binding StripItems}" ItemTemplateSelector="{StaticResource VerticalItems}" />
                         </ScrollViewer>
                     </DockPanel>
+                    <!-- Drag the edge to change the width; drag it shut for icons only. -->
+                    <Thumb x:Name="VerticalTabsGrip" Width="5" Cursor="SizeWE" Focusable="False" DragDelta="VerticalTabsGrip_DragDelta" DragCompleted="VerticalTabsGrip_DragCompleted">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border Background="Transparent" />
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                    </Grid>
                 </Border>
 
                 <!-- Sidebar -->

@@ -108,12 +108,16 @@ internal sealed class SingleInstance : IDisposable
 /// <summary>Command-line options: [urls...] [--private] [--profile=&lt;id&gt;] [--new-window] [--startup].</summary>
 public sealed record StartupArguments(IReadOnlyList<string> Urls, bool Private, string? ProfileId, bool NewWindow, bool FromStartup)
 {
+    /// <summary>Started again after an update: open the windows and tabs that were open, whatever the startup setting says.</summary>
+    public bool RestoreSession { get; init; }
+
     public static StartupArguments Parse(IEnumerable<string> args)
     {
         var urls = new List<string>();
         var isPrivate = false;
         var newWindow = false;
         var startup = false;
+        var restore = false;
         string? profile = null;
         foreach (var raw in args)
         {
@@ -135,6 +139,10 @@ public sealed record StartupArguments(IReadOnlyList<string> Urls, bool Private, 
             {
                 startup = true;
             }
+            else if (arg.Equals(Armchro.Core.Updates.UpdateInstaller.RestoreSessionArgument, StringComparison.OrdinalIgnoreCase))
+            {
+                restore = true;
+            }
             else if (arg.StartsWith("--profile=", StringComparison.OrdinalIgnoreCase))
             {
                 profile = arg["--profile=".Length..];
@@ -145,6 +153,6 @@ public sealed record StartupArguments(IReadOnlyList<string> Urls, bool Private, 
             }
         }
 
-        return new StartupArguments(urls, isPrivate, profile, newWindow, startup);
+        return new StartupArguments(urls, isPrivate, profile, newWindow, startup) { RestoreSession = restore };
     }
 }

@@ -46,6 +46,12 @@ public partial class App : Application
             args.SetObserved();
         };
 
+        if (UpdateService.HelperWork(e.Args) is { } work)
+        {
+            RunUpdateHelper(work);
+            return;
+        }
+
         var arguments = StartupArguments.Parse(e.Args);
         _singleInstance = new SingleInstance();
         if (!_singleInstance.IsFirstInstance)
@@ -58,6 +64,18 @@ public partial class App : Application
             }
         }
 
+        if (UpdateService.GoBackAfterFailedStarts())
+        {
+            Shutdown();
+            return;
+        }
+
+#if ARMCHRO_TESTHOOKS
+        if (Environment.GetEnvironmentVariable("ARMCHRO_E2E_FAIL_BUILD") is { Length: > 0 } broken && broken == UpdateService.BuildNumber.ToString())
+        {
+            Environment.Exit(71); // simulates an update that cannot start
+        }
+#endif
         ThemeManager.Apply(Resources, ThemePresets.Default);
         Log.Info($"Armchro {Version} starting (pid {Environment.ProcessId}).");
 
@@ -133,6 +151,52 @@ public partial class App : Application
         Log.Info($"Interface rendering: {(gpu ? "GPU" : "software")}.");
     }
 
+    /// <summary>This process only replaces Armchro.exe after Armchro closed (see UpdateInstaller); it opens no browser window.</summary>
+    private async void RunUpdateHelper(Action work)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        ThemeManager.Apply(Resources, ThemePresets.Default);
+        var window = new Window
+        {
+            Title = "Armchro",
+            Width = 380,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            ShowActivated = false,
+            Style = (Style)FindResource("ThemedWindow"),
+            Content = new System.Windows.Controls.StackPanel
+            {
+                Margin = new Thickness(22, 18, 22, 22),
+                Children =
+                {
+                    new System.Windows.Controls.TextBlock { Text = "Updating Armchro…", FontSize = 16, FontWeight = FontWeights.SemiBold },
+                    new System.Windows.Controls.TextBlock
+                    {
+                        Text = "Your browsing data is backed up first. This takes a few seconds.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14),
+                    },
+                    new System.Windows.Controls.ProgressBar { IsIndeterminate = true, Height = 4 },
+                },
+            },
+        };
+        window.Closing += (_, args) => args.Cancel = _helperRunning;
+        _helperRunning = true;
+        window.Show();
+        try
+        {
+            await Task.Run(work);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("The update helper failed.", ex);
+        }
+
+        _helperRunning = false;
+        Shutdown();
+    }
+
+    private bool _helperRunning;
+
     protected override void OnExit(ExitEventArgs e)
     {
         try
@@ -142,6 +206,15 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("Error during shutdown.", ex);
+        }
+
+        try
+        {
+            Services?.Updates.OnExit();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("The update could not be prepared.", ex);
         }
 
         _singleInstance?.Dispose();

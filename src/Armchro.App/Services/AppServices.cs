@@ -38,6 +38,7 @@ public sealed class AppServices
         SaveAppSettings();
         Profiles = new ProfileManager();
         Filters = new FilterListManager(Settings, SaveAppSettings);
+        Updates = new UpdateService(this);
 
         _maintenanceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
         _maintenanceTimer.Tick += (_, _) => Maintenance();
@@ -54,6 +55,8 @@ public sealed class AppServices
     public ProfileManager Profiles { get; }
 
     public FilterListManager Filters { get; }
+
+    public UpdateService Updates { get; }
 
     public bool CrashDetected { get; private set; }
 
@@ -266,7 +269,7 @@ public sealed class AppServices
         var fullLists = Filters.RebuildAsync(lowPriority: true);
 
         var profile = Profiles.Get(args.ProfileId);
-        if (profile is null && Settings.ShowProfilePickerOnStartup && Profiles.ActiveProfiles.Count > 1 && !args.Private && args.Urls.Count == 0)
+        if (profile is null && Settings.ShowProfilePickerOnStartup && Profiles.ActiveProfiles.Count > 1 && !args.Private && args.Urls.Count == 0 && !args.RestoreSession)
         {
             // Not for links opened from another program: those go to the last used profile without a question.
 #if ARMCHRO_TESTHOOKS
@@ -277,7 +280,8 @@ public sealed class AppServices
             if (profile is null && _waitingArguments.Count == 0)
             {
                 // Closed without a choice. The marker of an earlier crash (if any) stays, so the next start still
-                // restores the tabs.
+                // restores the tabs. (For an update just installed: Armchro did start properly.)
+                Updates.OnWindowShown();
                 _app.Shutdown();
                 return;
             }
@@ -354,7 +358,7 @@ public sealed class AppServices
         }
 
         var behavior = context.Settings.General.StartupBehavior;
-        var restore = CrashDetected || behavior == StartupBehavior.RestoreSession;
+        var restore = CrashDetected || args.RestoreSession || behavior == StartupBehavior.RestoreSession;
         MainWindow? first = null;
         if (restore && context.Session.Windows.Count > 0)
         {
@@ -393,7 +397,11 @@ public sealed class AppServices
         StartupTimer.Mark("profile opened");
         var window = new MainWindow(context, isPrivate);
         StartupTimer.Mark("main window constructed");
-        window.ContentRendered += (_, _) => StartupTimer.Mark("main window first rendered");
+        window.ContentRendered += (_, _) =>
+        {
+            StartupTimer.Mark("main window first rendered");
+            Updates.OnWindowShown();
+        };
         _windows.Add(window);
         context.Windows.Add(window);
         window.Activated += (_, _) => LastActiveWindow = window;
@@ -629,6 +637,17 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>Set while Armchro closes for an update: closing the windows one by one must not shorten the saved session.</summary>
+    public bool SessionsFrozen { get; private set; }
+
+    public void SaveAndFreezeSessions()
+    {
+        SaveAllSessions();
+        SessionsFrozen = true;
+    }
+
+    public void UnfreezeSessions() => SessionsFrozen = false;
+
     public void SaveAllSessions()
     {
         foreach (var context in _contexts.Values)
@@ -655,6 +674,7 @@ public sealed class AppServices
         //    no longer be opened half-deleted, and the next start finishes the job: Armchro's data through
         //    ProfileManager, the engine's data through PurgeDeletedEngineProfiles.
         Profiles.MarkForDeletion(profile.Id);
+        Updates.Files.DeleteDataBackups(); // a deleted profile must not live on in the backup made before an update
         if (!Settings.PendingEngineProfileDeletions.Contains(profile.Id))
         {
             Settings.PendingEngineProfileDeletions.Add(profile.Id);

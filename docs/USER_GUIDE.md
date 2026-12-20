@@ -74,7 +74,8 @@ cookies and site data are deleted when the last private window of that profile c
   editor you can also give the window frame a gradient (a second frame colour).
 - Font, font size, square or rounded corners and compact / normal / comfortable density. Changing these or
   the tab look on a built-in theme creates your own copy of it.
-- Tabs on top or vertical tabs on the left or right; sidebar on the left or right.
+- Tabs on top or vertical tabs on the left or right; sidebar on the left or right. Ctrl+Shift+comma switches between tabs on
+  top and the vertical list. The button at the top of the list shrinks it to icons; drag its edge to change the width.
 - Choose which toolbar buttons are shown; show or hide the bookmarks bar.
 - New tab page: search box, clock and greeting, shortcuts (add and remove them on the page itself),
   most-visited sites, tiles per row, background image and darkening.
@@ -145,3 +146,26 @@ restore them later or on another PC. The profile database is also backed up auto
 | Web data of all profiles (cookies, storage, cache; kept separately per profile) | `%LOCALAPPDATA%\Armchro\Engine` |
 | App settings and filter lists | `%LOCALAPPDATA%\Armchro\app.json`, `FilterLists\` |
 | Logs | `%LOCALAPPDATA%\Armchro\Logs` |
+
+## Tab groups
+
+- Right-click a tab → **Add to group** → **New group…**, or pick a group that exists. Tabs of a group stand together and
+  carry its colour. Dragging a tab onto a tab of a group (or onto the group's label) puts it in; dragging it out, or
+  **Remove from group**, takes it out. Links opened in a new tab stay in the group.
+- Click the label to fold the group (its tabs are hidden, not closed) and again to unfold it. Ctrl+Tab skips folded tabs.
+- Right-click the label to rename it, change the colour, open a new tab in it, ungroup or close it. Drag the label to move
+  the whole group. Groups come back after a restart. Pinned tabs are never in a group.
+
+## Updates
+
+Armchro looks for a new version on GitHub every six hours, downloads it in the background and installs it when you close
+Armchro (**Restart now** does it at once and opens your tabs again). Settings → About shows what it is doing, has
+**Check for updates**, and the switch that turns automatic updates off.
+
+- It needs the GitHub command-line program (`gh`) signed in on this PC, because Armchro's releases are private.
+- Before every update Armchro keeps the version you have and a copy of your browsing data (without caches) in the
+  `Updates` folder of its data folder. The two newest programs and one data copy are kept, the data for at most two weeks.
+  Clearing browsing data or deleting a profile deletes the data copy too.
+- **Go back to the previous version** (Settings → About) puts the old program back. Your data stays as it is, unless you
+  tick the box that also puts back the data from before the update. A version you left is not installed again.
+- An update that fails to start twice is undone automatically at the next start.

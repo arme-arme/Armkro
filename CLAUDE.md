@@ -25,9 +25,13 @@ replaces the notes of the earlier chat sessions; read it before working.
   night)**, and nothing else may run meanwhile (CPU contention spoils the numbers and made a screen-reading E2E test
   fail on 2026-12-05).
 
-## Current state (2026-12-18)
+## Current state (2026-12-20)
 
-- **Windows:** 0.3.0 is the current release (`dist\Armchro-0.3.0-win-x64.zip`, build `0.3.0+src.b680a575152a`,
+- **Windows 0.5.0 (2026-12-20):** automatic updates, tab groups, vertical tabs finished. Armchro reads this repository's
+  private releases through `gh`; only builds signed with the update key (a non-exportable Windows key of the user,
+  `tools\sign-update.ps1`) are installed. Every release for the PC therefore needs: `tools\build-release.ps1 -PublishDir
+  <scratch folder>`, then a GitHub release with the zip, `dist\armchro-win-x64.update.json` and its `.sig` (docs/BUILD.md).
+- **Windows before that:** 0.3.0 is the last packaged release (`dist\Armchro-0.3.0-win-x64.zip`, build `0.3.0+src.b680a575152a`,
   unsigned; tested in Windows Sandbox). No Windows 0.4.x package has been built yet.
 - **Android:** 0.4.0 released as a sideload APK (`dist\Armchro-0.4.0-android.apk`, build `0.4.0+src.c9e74a155125`). It
   predates the performance work. A 0.4.1 test APK exists (`dist\Armchro-0.4.1-android.apk`, `0.4.1+src.29ee06ae9ff6`),
@@ -77,7 +81,8 @@ benchmarks/           Curated benchmark results and the fixed filter-list snapsh
 ```powershell
 dotnet test tests/Armchro.Tests -c Release                                   # unit tests
 dotnet build src/Armchro.App -c Debug -p:ArmchroTestHooks=true -o tests\.e2e-app
-dotnet test tests/Armchro.E2E                                                # E2E (~12 min, opens windows)
+powershell -ExecutionPolicy Bypass -File tools\build-update-test.ps1         # two builds for the update E2E tests (~4 min)
+dotnet test tests/Armchro.E2E                                                # E2E (~15 min, opens windows)
 powershell -ExecutionPolicy Bypass -File tools\build-release.ps1             # Windows release zip (verifies no test hooks)
 powershell -ExecutionPolicy Bypass -File tools\build-android.ps1             # signed Android APK (private .NET SDK)
 ```

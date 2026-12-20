@@ -19,7 +19,7 @@ first start is as fast as a normal one again, plus security fixes; measured in
 
 | Area | What works in 0.3.0 |
 |---|---|
-| Browsing | Tabs (top or vertical), address bar with Google search by default, local history and bookmark suggestions, back/forward (with history menus), reload / hard reload, home, find on page, zoom, print, save page, full screen, developer tools, context menus, pop-up blocker, keyboard shortcuts |
+| Browsing | Tabs (top or vertical, with a list that shrinks to icons), tab groups (0.5.0), address bar with Google search by default, local history and bookmark suggestions, back/forward (with history menus), reload / hard reload, home, find on page, zoom, print, save page, full screen, developer tools, context menus, pop-up blocker, keyboard shortcuts |
 | Sessions | Session restore, crash recovery (tabs saved every few seconds), recently closed tabs, private windows |
 | Profiles | Independent profiles (for example Personal, School, Work), each with its own cookies, sign-ins (separate Google accounts), history, bookmarks, settings and site data; name and picture of your choice; create, edit, delete, quick switch, "Who's using Armchro?" picker at startup |
 | Bookmarks and history | Bookmarks bar, star button, bookmark manager with folders, HTML import/export (Chrome, Edge, Firefox format), searchable history, clear browsing data by time range |
