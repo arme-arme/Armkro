@@ -45,6 +45,14 @@ leave your PC unless you export them.
   document-start script limited to YouTube's HTTPS origins; very old WebView versions get it slightly later, in the top
   frame only. YouTube changes often, so this may need updates; feed and banner ads on YouTube still rely on the lists'
   element-hiding rules.
+- YouTube's answer to removed ads (since 0.5.2, www.youtube.com only): YouTube's streaming server can hold the video
+  back for about as long as the ad would have run ("fake buffering"), and the page then shows "Experiencing
+  interruptions?". The script hides that message. When it comes while the player has no video data at all, the script
+  loads the video again and asks YouTube for a playback without an ad slot (four request variants taken from uBlock
+  Origin's current YouTube filters, tried in turn; the next one if YouTube still holds the video back or refuses it).
+  Only the player request to YouTube is changed, nothing is changed before such a stall, and after the fourth variant
+  the player is left alone. It also disarms the page's "abnormality detected" handler. Pausing blocking for YouTube turns
+  all of this off.
 - Page navigations you start are never blocked by ad rules; only the malicious-site lists can stop a page,
   and then with a warning you can read and bypass.
 - Turning blocking off for a site never disables malicious-site protection: the warning page and the blocking of requests

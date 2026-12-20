@@ -49,6 +49,25 @@ public class YouTubeAdsTests
     }
 
     [Fact]
+    public void FakeBufferingRecoveryIsLimitedToTheWatchPageAndStartsOnlyAfterAStall()
+    {
+        var script = YouTubeAds.BuildScript([]);
+        Assert.Contains("const W=h==='www.youtube.com'&&window.top===window;", script); // not in embeds, not on other hosts
+        Assert.Contains("if(!location.pathname.startsWith('/watch'))return;", script);
+        // Player requests are changed only once a stall picked a variant, and only the player request itself.
+        Assert.Contains("if(o&&typeof o==='object'&&o.attestationRequest&&o.context&&o.context.client&&o.playbackContext){", script);
+        Assert.Contains("if(mi>=0&&mi<M.length){", script);
+        // The message is hidden by its exact text (YouTube's player writes it in English in every language).
+        Assert.Contains("startsWith('Experiencing interruptions?')", script);
+        Assert.Contains("let mi=-1,", script);
+        // A stall counts only when YouTube announces it and the player has no video data at all.
+        Assert.Contains("buffer_health_seconds==='0.00 s'&&s.resolution==='0x0'", script);
+        // At most one reload per variant for each video; after the last variant the player is left alone.
+        Assert.Contains("if(next<0||reloads>M.length)return;", script);
+        Assert.Contains("if(mi>=M.length)return;", script);
+    }
+
+    [Fact]
     public void PausedSitesAreEmbeddedAndAnythingThatIsNotAHostNameIsDropped()
     {
         var script = YouTubeAds.BuildScript(["Example.COM", "www.youtube.com", "example.com", "evil'];alert(1);//", "a b.com", "</script>", ""]);

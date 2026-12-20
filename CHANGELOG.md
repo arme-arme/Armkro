@@ -1,5 +1,22 @@
 # Version history
 
+## 0.5.2 - YouTube "Experiencing interruptions?" (Windows)
+
+- **Fixed: "Experiencing interruptions?" before YouTube videos.** It is YouTube's answer to removed ads: its streaming
+  server holds the video back for about as long as the ad would have run, and the player shows that message (both are
+  in YouTube's own player code; uBlock Origin and Brave fight the same thing in December 2026). Armchro's YouTube script
+  now hides the message, and when it comes while the player has no video data at all, loads the video again and asks
+  YouTube for a playback without an ad slot (four request variants from uBlock Origin's current YouTube filters, tried in
+  turn). The variant that works stays in use for the next videos of the same page. Blocking is not weakened: the ad
+  fields are still removed and nothing changes before such a stall. Details in PRIVACY_AND_SECURITY.md.
+- Tested (headless browser, signed out, real YouTube, the stall simulated by holding back the video data and showing
+  YouTube's own message): the message is hidden, the reload sends the first variant, a variant that makes the video
+  unavailable is replaced by the next, and the responses contain no ads. Not reproducible signed out: YouTube's real
+  hold-back, which it seems to show to some signed-in accounts only, so the fix is confirmed only once it is used on
+  such an account. Playlists keep their place: there the reload happens only for a variant that made the video
+  unavailable. Android has the same script but this part is limited to www.youtube.com (the phone uses m.youtube.com).
+- New tool `tools/youtube-check.mjs`: headless (no window) check of the YouTube script in Edge or Chrome.
+
 ## 0.5.1 - Updated libraries (Windows)
 
 - **Libraries:** WebView2 SDK 1.0.4370.26 → 1.0.4402.50 and Microsoft.Data.Sqlite 11.0.0 → 11.0.1. All packages are signed
