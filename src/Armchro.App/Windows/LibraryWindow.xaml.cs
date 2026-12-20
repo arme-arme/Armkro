@@ -446,6 +446,7 @@ public static class ClearBrowsingDataDialog
             var done = new List<string>();
             try
             {
+                await Task.Run(App.Services.Updates.Files.DeleteDataBackups); // the copy made before an update has the same data
                 if (history.IsChecked == true)
                 {
                     db.History.DeleteRange(since == DateTime.MinValue ? null : since, null);

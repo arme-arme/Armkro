@@ -8,6 +8,7 @@ Besides the pages you visit, Armchro makes only these requests:
 |---|---|---|
 | Filter-list downloads (easylist.to, malware-filter.gitlab.io, and any list you add) | ~20 s after start, then when lists are older than 4 days | A plain HTTP GET with the user agent `ArmchroBrowser` (no version), no cookies. Nothing about your browsing. |
 | Search suggestions | Only if you turn on **Show search suggestions while typing** (off by default), never in private windows | The text you type in the address bar, to your chosen search engine. No cookies are stored or sent, and each profile uses its own connections, so the search engine cannot link your profiles through these requests. |
+| Armchro updates (Windows, from 0.5.0) | On, every six hours; can be turned off | Asks GitHub for this repository's releases through the GitHub program (`gh`) signed in on the PC, so GitHub sees that account and the IP address. Armchro never reads or stores its access token. Nothing about browsing is sent. |
 | Microsoft services used by the engine | Managed by WebView2 | SmartScreen reputation checks (Microsoft Defender SmartScreen) and engine component updates, as in Microsoft Edge. |
 
 Armchro has no telemetry, no analytics and no account system. History, bookmarks and settings never

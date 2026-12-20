@@ -72,7 +72,7 @@ public partial class MainWindow
         }
     }
 
-    public BrowserTab CreateTab(string? url, bool activate, BrowserTab? opener = null, bool loadNow = true, int? index = null)
+    public BrowserTab CreateTab(string? url, bool activate, BrowserTab? opener = null, bool loadNow = true, int? index = null, TabGroup? group = null)
     {
         var tab = new BrowserTab { PendingUrl = url, Opener = opener, Title = "New tab" };
         if (!string.IsNullOrEmpty(url) && !WebAssets.IsNewTab(url))
@@ -89,16 +89,19 @@ public partial class MainWindow
         {
             // Open after the opener and after tabs it already opened (like Chrome).
             position = Tabs.IndexOf(opener) + 1;
-            while (position < Tabs.Count && Tabs[position].Opener == opener)
+            while (position < Tabs.Count && Tabs[position].Opener == opener && Tabs[position].Group == opener.Group)
             {
                 position++;
             }
+
+            group ??= opener.Group;
         }
         else
         {
             position = Tabs.Count;
         }
 
+        tab.Group = group ?? GroupAround(position);
         Tabs.Insert(position, tab);
         if (activate)
         {
@@ -117,6 +120,12 @@ public partial class MainWindow
         if (_activeTab == tab || !Tabs.Contains(tab))
         {
             return;
+        }
+
+        if (tab.Group is { IsCollapsed: true } folded)
+        {
+            folded.IsCollapsed = false;
+            OnGroupsChanged();
         }
 
         HideOrphanPanelPage(); // a closed tab's page shown for its download panel gives way
@@ -208,7 +217,7 @@ public partial class MainWindow
         var url = string.IsNullOrEmpty(tab.Url) ? tab.PendingUrl : tab.Url;
         if (!IsPrivate && !string.IsNullOrEmpty(url) && !WebAssets.IsInternal(url))
         {
-            Context.AddRecentlyClosed(new TabSession { Url = url, Title = tab.Title, Pinned = tab.IsPinned });
+            Context.AddRecentlyClosed(new TabSession { Url = url, Title = tab.Title, Pinned = tab.IsPinned, Group = tab.Group?.Id });
         }
 
         tab.PendingPermission?.Complete(null);
@@ -254,10 +263,14 @@ public partial class MainWindow
         {
             var next = tab.Opener != null && Tabs.Contains(tab.Opener) && index > 0 && Tabs.ElementAtOrDefault(index) is { } right && right.Opener != tab.Opener
                 ? tab.Opener
-                : Tabs[Math.Min(index, Tabs.Count - 1)];
+                : NextVisibleTab(index);
             ActivateTab(next);
         }
     }
+
+    /// <summary>The tab to show after the one at this position was closed: the next, else the previous, outside folded groups if possible.</summary>
+    private BrowserTab NextVisibleTab(int index)
+        => Tabs.Skip(index).Concat(Tabs.Take(index).Reverse()).FirstOrDefault(t => !IsHidden(t)) ?? Tabs[Math.Min(index, Tabs.Count - 1)];
 
     public void ReopenClosedTab()
     {
@@ -268,7 +281,8 @@ public partial class MainWindow
 
         var closed = Context.Session.RecentlyClosed[0];
         Context.Session.RecentlyClosed.RemoveAt(0);
-        var tab = CreateTab(closed.Url, activate: true);
+        var group = Groups.FirstOrDefault(g => g.Id == closed.Group);
+        var tab = CreateTab(closed.Url, activate: true, index: group is null ? null : EndOf(group), group: group);
         tab.IsPinned = closed.Pinned;
     }
 

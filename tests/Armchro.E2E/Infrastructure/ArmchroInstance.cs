@@ -33,6 +33,9 @@ public sealed class ArmchroInstance : IAsyncDisposable
 
     public Process? Process { get; private set; }
 
+    /// <summary>The Armchro.exe to start (the update tests use their own copy).</summary>
+    public string Program { get; set; } = ExecutablePath;
+
     public Dictionary<string, string> Environment { get; } = new();
 
     public static string ExecutablePath =>
@@ -76,7 +79,7 @@ public sealed class ArmchroInstance : IAsyncDisposable
     public void Start(params string[] args)
     {
         WakeDisplay();
-        var psi = new ProcessStartInfo(ExecutablePath) { UseShellExecute = false };
+        var psi = new ProcessStartInfo(Program) { UseShellExecute = false };
         foreach (var a in args)
         {
             psi.ArgumentList.Add(a);
@@ -112,6 +115,24 @@ public sealed class ArmchroInstance : IAsyncDisposable
                 await Task.Delay(300);
             }
         }
+    }
+
+    /// <summary>Armchro restarted itself (an update): waits for the old process to end and connects to the new one.</summary>
+    public async Task ReconnectAfterRestartAsync()
+    {
+        var old = Process!;
+        Assert.True(old.WaitForExit(30000), "Armchro did not close for the restart");
+        DisconnectPipe();
+        await WaitAsync(async () =>
+        {
+            var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await pipe.ConnectAsync(500);
+            _pipe = pipe;
+            _reader = new StreamReader(pipe, new UTF8Encoding(false), leaveOpen: true);
+            _writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            return (await StateAsync()).AsArray().Count > 0;
+        }, "Armchro is back after the restart", TimeSpan.FromSeconds(90));
+        Process = System.Diagnostics.Process.GetProcessById((await CallAsync("update-state", new { window = 0 }))!["pid"]!.GetValue<int>());
     }
 
     public async Task StartAndConnectAsync(params string[] args)

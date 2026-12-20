@@ -67,7 +67,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Tabs.CollectionChanged += (_, _) =>
         {
-            RecalculateTabWidth();
+            UpdateStrip();
             ScheduleSessionSave();
         };
         TabStripArea.SizeChanged += (_, _) => RecalculateTabWidth();
@@ -162,6 +162,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PlaceWindow(session);
         if (session != null && session.Tabs.Count > 0)
         {
+            var groups = session.Groups.ToDictionary(g => g.Id, g => new TabGroup { Id = g.Id, Name = g.Name, Color = g.Color, IsCollapsed = g.Collapsed });
+            _stripUpdatesPaused = true; // one update for all tabs below
             foreach (var saved in session.Tabs)
             {
                 Tabs.Add(new BrowserTab
@@ -171,8 +173,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     Title = string.IsNullOrWhiteSpace(saved.Title) ? saved.Url : saved.Title,
                     IsPinned = saved.Pinned,
                     IsMuted = saved.Muted,
+                    Group = saved.Group is { } id ? groups.GetValueOrDefault(id) : null,
                 });
             }
+
+            _stripUpdatesPaused = false;
+            UpdateStrip();
 
             ActivateTab(Tabs[Math.Clamp(session.ActiveIndex, 0, Tabs.Count - 1)]);
         }
@@ -293,9 +299,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         TabStripArea.Visibility = vertical ? Visibility.Collapsed : Visibility.Visible;
         WindowTitleText.Visibility = vertical ? Visibility.Visible : Visibility.Collapsed;
         VerticalTabsPanel.Visibility = vertical && _fullscreen is null ? Visibility.Visible : Visibility.Collapsed;
-        VerticalTabsPanel.Width = Math.Clamp(appearance.VerticalTabsWidth, 160, 480);
-        DockPanel.SetDock(VerticalTabsPanel, appearance.TabPosition == TabPosition.Right ? Dock.Right : Dock.Left);
-        VerticalTabsPanel.BorderThickness = appearance.TabPosition == TabPosition.Right ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 1, 0);
+        ApplyVerticalTabs();
 
         SidebarPanel.Visibility = appearance.SidebarVisible && _fullscreen is null ? Visibility.Visible : Visibility.Collapsed;
         SidebarPanel.Width = Math.Clamp(appearance.SidebarWidth, 220, 600);
@@ -433,8 +437,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         const double dragArea = 56;
         var available = TabStripArea.ActualWidth - NewTabButton.ActualWidth - 8 - dragArea;
         var pinned = Tabs.Count(t => t.IsPinned);
-        var normal = Tabs.Count - pinned;
-        available -= pinned * 44;
+        var normal = Tabs.Count(t => !t.IsPinned && !IsHidden(t));
+        available -= (pinned * 44) + GroupLabelsWidth();
         TabWidth = normal > 0 ? Math.Clamp(Math.Floor(available / normal) - 2, 76, 232) : 232;
         TabScroller.MaxWidth = Math.Max(0, TabStripArea.ActualWidth - NewTabButton.ActualWidth - dragArea);
     }
@@ -600,7 +604,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 Title = t.Title,
                 Pinned = t.IsPinned,
                 Muted = t.IsMuted,
+                Group = t.Group?.Id,
             }).Where(t => !string.IsNullOrEmpty(t.Url)).ToList(),
+            Groups = Groups.Select(g => new TabGroupSession { Id = g.Id, Name = g.Name, Color = g.Color, Collapsed = g.IsCollapsed }).ToList(),
             ActiveIndex = _activeTab is null ? 0 : Math.Max(0, Tabs.IndexOf(_activeTab)),
             Left = bounds.Left,
             Top = bounds.Top,
@@ -628,6 +634,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         _forceClose = true;
         Close();
+    }
+
+    /// <summary>Before restarting for an update: running downloads of every window would be cancelled, so ask first.</summary>
+    internal bool ConfirmCancelDownloads()
+    {
+        var running = App.Services.Windows.Select(w => w.Downloads).Distinct().Sum(d => d.ActiveCount);
+        return running == 0 || Dialogs.Confirm(this, "Downloads in progress", $"{running} download(s) are still running and will be cancelled if Armchro restarts now.", "Restart anyway", danger: true);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

@@ -132,6 +132,7 @@
                         <ComboBoxItem Content="Vertical tabs on the left" Tag="{x:Static st:TabPosition.Left}" />
                         <ComboBoxItem Content="Vertical tabs on the right" Tag="{x:Static st:TabPosition.Right}" />
                     </ComboBox>
+                    <CheckBox Content="Shrink vertical tabs to icons" IsChecked="{i:SettingBinding Appearance.VerticalTabsCollapsed}" Margin="0,6,0,0" />
 
                     <TextBlock Text="Sidebar" Style="{StaticResource Label}" />
                     <CheckBox Content="Show the sidebar (bookmarks, history, downloads)" IsChecked="{i:SettingBinding Appearance.SidebarVisible}" />
@@ -331,7 +332,7 @@
                 </StackPanel>
 
                 <!-- About -->
-                <StackPanel x:Name="AboutSection" Style="{StaticResource Section}" Tag="about version licenses webview2 logs">
+                <StackPanel x:Name="AboutSection" Style="{StaticResource Section}" Tag="about version update rollback licenses webview2 logs">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                         <Image Source="/Assets/armchro-256.png" Width="56" Height="56" Margin="0,0,16,0" />
                         <StackPanel VerticalAlignment="Center">
@@ -339,7 +340,20 @@
                             <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" />
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock x:Name="AboutDetails" TextWrapping="Wrap" />
+                    <TextBlock Text="Updates" Style="{StaticResource Label}" />
+                    <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <Button x:Name="UpdateCheckButton" Content="Check for updates" Click="UpdateCheck_Click" Margin="0,0,8,8" />
+                        <Button x:Name="UpdateRestartButton" Content="Restart and update" Style="{StaticResource AccentButton}" Click="UpdateRestart_Click" Margin="0,0,8,8" Visibility="Collapsed" />
+                    </WrapPanel>
+                    <CheckBox x:Name="AutomaticUpdatesBox" Content="Download updates automatically and install them when Armchro closes" Click="AutomaticUpdates_Click" />
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               Text="Only updates signed with Armchro's own key are installed. Before each one, Armchro keeps a copy of the version you have and of your browsing data on this PC (the data copy for up to two weeks)." />
+                    <StackPanel x:Name="GoBackPanel" Visibility="Collapsed" Margin="0,4,0,12">
+                        <CheckBox x:Name="GoBackDataBox" Content="Also put back my browsing data from before the update" />
+                        <Button x:Name="GoBackButton" Content="Go back to the previous version" HorizontalAlignment="Left" Click="GoBack_Click" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <TextBlock x:Name="AboutDetails" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <WrapPanel Margin="0,14,0,0">
                         <Button Content="Open log folder" Click="OpenLogs_Click" Margin="0,0,8,8" />
                         <Button Content="Open data folder" Click="OpenDataFolder_Click" Margin="0,0,8,8" />

@@ -9,7 +9,7 @@ not offer controls for them.
 |---|---|
 | DNS-over-HTTPS setting inside Armchro | WebView2 offers no supported API for it. Armchro uses the system resolver; encrypted DNS can be turned on in Windows 11 network settings (shown in the Network monitor). |
 | Separate "block third-party cookies" switch | WebView2 has no direct API. Use Tracking prevention = Strict, which blocks most third-party tracking cookies. |
-| Automatic application updates (UpdateManager) | Updating is manual (run the new installer). An updater needs a signed, public release feed. |
+| Updates for people without access to the repository | Windows updates itself from this repository's private releases (0.5.0), which needs a GitHub sign-in (`gh`) on the PC. Other people would need a release feed they can reach. |
 | Browser extensions | WebView2 extension support is limited and disabled. |
 | Code-signed installer (MSIX/MSI) | The release is an unsigned exe plus a per-user PowerShell installer; Windows SmartScreen may warn. |
 | Sync between PCs | Use Settings → Backup and restore to move settings and bookmarks. |
@@ -55,7 +55,7 @@ emulator, not on a real phone, and has no automated UI tests yet.
 
 ## Next steps (proposed)
 
-1. Code-signed MSIX package and an update check against a release feed.
+1. Code-signed package (a certificate), so that Windows also knows who made Armchro.exe.
 2. Tab groups and tab search.
 3. Per-site zoom memory and site-specific settings page.
 4. Reading list and a reader view.

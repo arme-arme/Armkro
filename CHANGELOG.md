@@ -1,5 +1,35 @@
 # Version history
 
+## 0.5.0 - Automatic updates, tab groups, vertical tabs (Windows)
+
+Contains everything listed under 0.4.1 below, which was never released for Windows.
+
+- **Armchro updates itself.** It looks for a new version every six hours, downloads it in the background and installs it
+  when Armchro closes; "Restart now" does it at once and opens the same windows and tabs again. Settings → About shows the
+  state, checks on request, and can turn it off.
+  - Only builds whose description is signed with Armchro's update key (ECDSA P-256) are accepted, and only if the package
+    and the program in it match the SHA-256 in that description. Checked after the download, before closing and once more
+    before the program is replaced. An older build is never installed. Microsoft Defender scans the program too.
+  - The releases stay private: Armchro reads them through the GitHub program (`gh`) signed in on the PC and never sees the
+    access token. Without `gh`, Settings says so and nothing else changes.
+  - Before each update the running version and the browsing data (without caches) are copied. "Go back to the previous
+    version" restores the program, and the data too if asked for. An update that fails to start twice is undone by itself.
+  - The data copy is deleted after two weeks, and at once when browsing data is cleared or a profile is deleted.
+  - Not covered: the program is still not code-signed, so this protects the update path, not a PC where another program
+    already runs as you.
+- **Tab groups.** Named, coloured groups of tabs that fold up with a click, can be dragged as a whole and come back after a
+  restart. Links opened in a new tab stay in the group. Ctrl+Shift+Page Up/Down moves the current tab into and out of groups.
+- **Vertical tabs, finished.** The list on the side (available before in Settings) now shrinks to icons, can be made wider by
+  dragging its edge, shows tab groups, and is one shortcut away (Ctrl+Shift+comma, the menu, or a right-click on a tab).
+- Changed: a pinned tab can no longer be dragged among normal tabs or the other way round (pin or unpin it instead).
+- Tests: 350/350 unit and 56/56 end-to-end. The end-to-end tests replace one real build by another, go back, and check
+  that a build that cannot start is undone and that a changed or wrongly signed update is refused.
+- Startup against the installed 0.4.1 build (three alternating rounds on the 2-core laptop, 2026-12-20, medians): window
+  1157 → 1190 ms on a normal start and 1316 → 1254 ms on a first start, memory 65 MB in both. The differences are within
+  the spread of single runs.
+- Not tested: Windows Sandbox (no longer installed on the PC), and dragging tabs and groups with a real mouse (the code
+  behind a drop is tested).
+
 ## 0.4.1 (in progress) - Windows performance: the first start
 
 Not released. Goal: remove 0.4.0's one regression (the window appeared about 10% later on the first start of a new

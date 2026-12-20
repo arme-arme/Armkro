@@ -21,6 +21,7 @@ TestResults/
 # End-to-end test build of the app (contains the test automation channel; never ship)
 tests/.e2e-app/
 tests/.e2e-probe/
+tests/.e2e-update/
 
 # Local data that must never be committed
 *.db

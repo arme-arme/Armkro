@@ -59,6 +59,9 @@ data folder has its own running Armchro: a portable copy never hands its address
 
 ## Updating and rolling back
 
+From 0.5.0 Armchro updates itself (see "Updates" in USER_GUIDE.md). It replaces `Armchro.exe` wherever it is running
+from, and Windows' list of installed apps may keep showing the version the installer put there. By hand:
+
 Close Armchro and run the new version's `install.ps1`. Profiles, bookmarks, history, settings and cookies
 are kept, because they live in `%LOCALAPPDATA%\Armchro`, separately from the program.
 

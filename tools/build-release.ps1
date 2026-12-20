@@ -10,7 +10,9 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    # Where the program is built. The default is the folder the user's own shortcut opens; use another one to leave it alone.
+    [string]$PublishDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,9 +43,11 @@ $sourceHash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($sourceLis
 $buildId = "$version+src.$($sourceHash.Substring(0, 12))"
 Write-Host "Build identifier: $buildId ($($sourceList.Count) source files)"
 
-$publishDir = Join-Path $root 'publish'
+$publishDir = if ($PublishDir) { [IO.Path]::GetFullPath($PublishDir) } else { Join-Path $root 'publish' }
+# UTC build time: automatic updates only ever go to a higher number.
+$buildNumber = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmm')
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
-dotnet publish src/Armchro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmchroTestHooks=false "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))"
+dotnet publish src/Armchro.App -c Release -r win-x64 --self-contained true -o $publishDir --nologo -p:ArmchroTestHooks=false "-p:ArmchroBuildNumber=$buildNumber" "-p:SourceRevisionId=src.$($sourceHash.Substring(0, 12))"
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
 # A release must never contain the end-to-end test automation channel.
@@ -76,6 +80,7 @@ $manifest = [ordered]@{
     product               = 'Armchro'
     version               = $version
     buildId               = $buildId
+    buildNumber           = [long]$buildNumber
     builtUtc              = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     signed                = ($signature.Status -eq 'Valid')
     signatureStatus       = [string]$signature.Status
@@ -111,6 +116,25 @@ $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 # The manifest next to the zip also records the zip's own checksum (which cannot be inside the zip).
 $outer = [ordered]@{ zip = (Split-Path $zip -Leaf); zipBytes = (Get-Item $zip).Length; zipSha256 = $hash; package = $manifest }
 [IO.File]::WriteAllText((Join-Path $dist "Armchro-$version-win-x64.release.json"), ($outer | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
+
+# Description for automatic updates. Armchro trusts only its signature (tools\sign-update.ps1), not where it came from.
+$updateManifest = Join-Path $dist 'armchro-win-x64.update.json'
+$update = [ordered]@{
+    product       = 'Armchro'
+    platform      = 'win-x64'
+    version       = $version
+    buildId       = $buildId
+    buildNumber   = [long]$buildNumber
+    package       = (Split-Path $zip -Leaf)
+    packageBytes  = (Get-Item $zip).Length
+    packageSha256 = $hash
+    exeBytes      = $exe.Length
+    exeSha256     = (Get-FileHash $exePath -Algorithm SHA256).Hash
+}
+[IO.File]::WriteAllText($updateManifest, ($update | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+Remove-Item "$updateManifest.sig" -Force -ErrorAction SilentlyContinue
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\sign-update.ps1') -Manifest $updateManifest
+if ($LASTEXITCODE -ne 0) { Write-Host 'No update signature: this build can be installed by hand but not offered as an automatic update.' -ForegroundColor Yellow }
 
 Write-Host ("Armchro.exe: {0:N1} MB, signature: {1}" -f ($exe.Length / 1MB), $signature.Status)
 Write-Host ("Build ID:    {0}" -f $buildId)

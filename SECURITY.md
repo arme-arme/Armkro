@@ -39,5 +39,9 @@ filter lists that miss an ad, and attacks that need someone who already controls
 
 - Windows packages are currently **not code-signed**; Windows SmartScreen will warn about them. Only download
   releases from this repository's Releases page, and compare its SHA-256 hash when one is published with the release.
+- Automatic updates (Windows, from 0.5.0) are installed only if their description is signed with Armchro's update key and the
+  downloaded program matches the SHA-256 in it; an older build is never installed. Whoever controls the developer's
+  Windows account can sign updates. Programs that already run as you can change Armchro.exe directly; the update check
+  does not protect against those.
 - The Android APK is signed with the project's own release key. An APK signed with any other key is not an
   official build; Android refuses to install it over an official one.

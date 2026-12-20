@@ -167,6 +167,15 @@ public sealed class BrowserTab : ObservableObject
         set => Set(ref _isPinned, value);
     }
 
+    private TabGroup? _group;
+
+    /// <summary>The tab group this tab belongs to. Changed only by MainWindow, which keeps a group's tabs together.</summary>
+    public TabGroup? Group
+    {
+        get => _group;
+        set => Set(ref _group, value);
+    }
+
     public bool IsActive
     {
         get => _isActive;
@@ -230,6 +239,11 @@ public sealed class BrowserTab : ObservableObject
         if (IsPinned)
         {
             state.Add("pinned");
+        }
+
+        if (Group is { } group)
+        {
+            state.Add(group.Name.Length == 0 ? "in a group" : "in group " + group.Name);
         }
 
         if (IsCrashed)

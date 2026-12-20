@@ -167,6 +167,9 @@ public sealed class AppearanceSettings
 
     public double VerticalTabsWidth { get; set; } = 240;
 
+    /// <summary>The vertical tab list shows only icons.</summary>
+    public bool VerticalTabsCollapsed { get; set; }
+
     public bool ShowBookmarksBar { get; set; } = true;
 
     public WebColorScheme WebColorScheme { get; set; } = WebColorScheme.FollowTheme;
