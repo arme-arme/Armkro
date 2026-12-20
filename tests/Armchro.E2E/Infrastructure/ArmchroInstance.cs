@@ -67,8 +67,15 @@ public sealed class ArmchroInstance : IAsyncDisposable
         return instance;
     }
 
+    /// <summary>
+    /// Wakes the screen (if Windows turned it off because nobody is at the PC) and restarts its idle timer. With the
+    /// screen off the engine treats its own pop-ups as hidden and never draws them, so checks that read the screen fail.
+    /// </summary>
+    private static void WakeDisplay() => NativeCapture.SetThreadExecutionState(NativeCapture.SystemRequired | NativeCapture.DisplayRequired);
+
     public void Start(params string[] args)
     {
+        WakeDisplay();
         var psi = new ProcessStartInfo(ExecutablePath) { UseShellExecute = false };
         foreach (var a in args)
         {
@@ -252,6 +259,41 @@ public sealed class ArmchroInstance : IAsyncDisposable
     }
 
     /// <summary>
+    /// For checks that read the screen: puts Armchro's window in front. Windows can refuse that while the user's own
+    /// program is in the foreground; then the window moves to a screen where nothing covers it.
+    /// </summary>
+    public async Task ShowInFrontAsync()
+    {
+        await CallAsync("topmost", new { window = 0, value = true });
+        await Task.Delay(300);
+        if (IsInFront())
+        {
+            return;
+        }
+
+        foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+        {
+            NativeCapture.SetWindowPos(Process!.MainWindowHandle, 0, screen.WorkingArea.X + 20, screen.WorkingArea.Y + 20, 0, 0, NativeCapture.MoveOnly);
+            await Task.Delay(500);
+            if (IsInFront())
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("Another window covers Armchro on every screen, so what it draws cannot be checked.");
+    }
+
+    private bool IsInFront()
+    {
+        Process!.Refresh();
+        NativeCapture.GetWindowRect(Process.MainWindowHandle, out var r);
+        var upperRight = new NativeCapture.Point { X = r.L + (r.R - r.L) * 4 / 5, Y = r.T + (r.B - r.T) * 3 / 10 };
+        NativeCapture.GetWindowThreadProcessId(NativeCapture.GetAncestor(NativeCapture.WindowFromPoint(upperRight), NativeCapture.Root), out var pid);
+        return pid == Process.Id;
+    }
+
+    /// <summary>
     /// Bright pixels (text and light surfaces) on screen inside a part of Armchro's window, given as fractions of
     /// its size. Used to check that something the engine claims to show (its download panel) is really drawn.
     /// </summary>
@@ -287,6 +329,28 @@ public sealed class ArmchroInstance : IAsyncDisposable
 
     private static class NativeCapture
     {
+        public const uint SystemRequired = 1, DisplayRequired = 2, Root = 2, MoveOnly = 0x15; // no size, no z-order, no activate
+
+        public struct Point
+        {
+            public int X, Y;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern IntPtr WindowFromPoint(Point p);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        public static extern uint SetThreadExecutionState(uint flags);
+
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         public struct Rect
         {

@@ -110,4 +110,5 @@ inside your own `mktemp -d` folder in /tmp, delete it after each run, keep runs 
 - `git diff --no-index` exits with 1 when files differ (normal).
 - Windows PowerShell 5.1 reads scripts without a BOM as ANSI: keep tool scripts ASCII.
 - The session scratchpad folder gets wiped: keep scripts in `tools\perf\`.
-- Screen-reading E2E tests fail if another window (e.g. Windows Sandbox) covers the app.
+- Screen-reading E2E tests fail if another window (e.g. Windows Sandbox) covers the app, or if the screen is off: the
+  engine then never draws its download panel (blank panel, 2026-12-20). The E2E harness wakes the screen at each start.

@@ -274,7 +274,7 @@ public sealed class DownloadSecurityTests(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("ARMCHRO_E2E_ARTIFACTS") is { Length: > 0 } artifacts)
         {
             Directory.CreateDirectory(artifacts);
-            await app.CallAsync("topmost", new { window = 0, value = true });
+            await app.ShowInFrontAsync();
             await Task.Delay(1500);
             app.Screenshot(Path.Combine(artifacts, "smartscreen-panel.png"), fromScreen: true);
             await app.CallAsync("topmost", new { window = 0, value = false });
@@ -312,7 +312,7 @@ public sealed class DownloadSecurityTests(ITestOutputHelper output)
         var home = server.Url("a.localhost", "/page?t=review");
         await app.StartAndConnectAsync(home);
         await app.WaitForPageAsync(0, 0, home);
-        await app.CallAsync("topmost", new { window = 0, value = true });
+        await app.ShowInFrontAsync();
         var name = $"unknown-tool-{Guid.NewGuid():N}".Substring(0, 24) + ".exe";
         await app.CallAsync("navigate", new { window = 0, tab = 0, url = server.Url("a.localhost", $"/download?body={Guid.NewGuid():N}&cd=" + Uri.EscapeDataString(Cd(name))) });
         await WithDiagnostics(app, () => ArmchroInstance.WaitAsync(async () =>
