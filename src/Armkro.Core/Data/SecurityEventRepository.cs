@@ -48,7 +48,10 @@ public sealed class SecurityEventRepository
             id = (long)cmd.ExecuteScalar()!;
             if (id % 200 == 0)
             {
-                using var trim = c.Command("DELETE FROM security_events WHERE id <= $cut", ("$cut", id - MaxEvents));
+                // Critical events (a warning the user clicked through, a threat found) are kept: a page that causes
+                // thousands of certificate errors must not be able to push them out of the log.
+                using var trim = c.Command("DELETE FROM security_events WHERE (id <= $cut AND severity <> $critical) OR id <= $cutAll",
+                    ("$cut", id - MaxEvents), ("$critical", (int)SecuritySeverity.Critical), ("$cutAll", id - (20 * MaxEvents)));
                 trim.ExecuteNonQuery();
             }
         }

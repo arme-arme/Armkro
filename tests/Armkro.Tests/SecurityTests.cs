@@ -177,6 +177,20 @@ public class SecurityTests
     }
 
     [Fact]
+    public void DefenderExitCodeZero_WithThreatsFound_IsAThreat()
+    {
+        // MpCmdRun exits with 0 when it found malware and removed it.
+        var output = "Scan starting...\r\nScan finished.\r\nScanning C:\\x\\setup.exe found 1 threats.\r\nCleaning started...\r\nCleaning finished.";
+        Assert.Equal(DefenderScanOutcome.ThreatFound, DefenderScanner.Interpret(0, output).Outcome);
+        Assert.Equal(DefenderScanOutcome.Clean, DefenderScanner.Interpret(0, "Scanning C:\\x\\a.txt found no threats.").Outcome);
+        Assert.Equal(DefenderScanOutcome.Clean, DefenderScanner.Interpret(0, "Scanning C:\\x\\a.txt found 0 threats.").Outcome);
+    }
+
+    [Fact]
+    public void DefenderExitCodeTwo_WithScanError_IsAFailureNotAThreat()
+        => Assert.Equal(DefenderScanOutcome.Failed, DefenderScanner.Interpret(2, "Scan starting...\r\nCmdTool: Failed with hr = 0x80508023.").Outcome);
+
+    [Fact]
     public async Task DefenderScan_OfHarmlessFile()
     {
         var file = Path.Combine(Path.GetTempPath(), "armkro-scan-" + Guid.NewGuid().ToString("N") + ".txt");

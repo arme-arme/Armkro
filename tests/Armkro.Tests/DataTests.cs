@@ -140,6 +140,20 @@ public sealed class DataTests : IDisposable
     }
 
     [Fact]
+    public void SecurityLogFlood_KeepsCriticalEvents()
+    {
+        var db = NewDb();
+        db.SecurityEvents.Add(SecurityEventKinds.MaliciousSiteBypassed, SecuritySeverity.Critical, "https://phish.example/", "continued");
+        for (var i = 0; i < 6000; i++)
+        {
+            db.SecurityEvents.Add(SecurityEventKinds.CertificateError, SecuritySeverity.Warning, "https://flood.example/" + i, "expired");
+        }
+
+        Assert.Contains(db.SecurityEvents.List(10_000), e => e.Severity == SecuritySeverity.Critical);
+        Assert.True(db.SecurityEvents.List(10_000).Count <= 5201);
+    }
+
+    [Fact]
     public void BookmarkImport_SkipsScriptUrls()
     {
         var db = NewDb();

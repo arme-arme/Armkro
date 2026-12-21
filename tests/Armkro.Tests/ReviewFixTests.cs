@@ -276,3 +276,18 @@ public class ReviewFixTests
         Assert.Equal(expected, settings.Normalize().NewTabPage.BackgroundImage);
     }
 }
+
+public class ReviewFixes061Tests
+{
+    [Fact]
+    public void UserAndPasswordBeforeAHost_IsAnAddress_NeverASearch()
+    {
+        var result = Armkro.Core.Navigation.Omnibox.Interpret("bob:s3cret@intranet.example.com/wiki");
+        Assert.Equal(Armkro.Core.Navigation.OmniboxKind.Url, result.Kind);
+        Assert.Contains("bob:s3cret@intranet.example.com/wiki", result.Value);
+    }
+
+    [Fact]
+    public void PlainEmailAddress_StaysASearch()
+        => Assert.Equal(Armkro.Core.Navigation.OmniboxKind.Search, Armkro.Core.Navigation.Omnibox.Interpret("bob@example.com").Kind);
+}

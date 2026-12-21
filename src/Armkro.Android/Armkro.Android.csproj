@@ -13,7 +13,7 @@
     <ApplicationId>com.armchro.browser</ApplicationId>
     <ApplicationTitle>Armkro</ApplicationTitle>
     <!-- versionCode: major * 10000 + minor * 100 + patch (0.5.1 = 501). Must grow with every release. -->
-    <ApplicationVersion>600</ApplicationVersion>
+    <ApplicationVersion>601</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <!-- Phones (arm64 and older 32-bit arm) and the x86_64 emulator. -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>

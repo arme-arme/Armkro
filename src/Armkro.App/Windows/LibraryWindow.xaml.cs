@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Armkro.App.Browser;
 using Armkro.App.Infrastructure;
 using Armkro.App.Services;
 using Armkro.Core.Data;
@@ -462,6 +463,11 @@ public static class ClearBrowsingDataDialog
                 if (permissions.IsChecked == true)
                 {
                     db.Permissions.ClearAll();
+                    if (browser.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null) is { } permissionCore)
+                    {
+                        await EnginePermissions.ResetAllAsync(permissionCore.Profile);
+                    }
+
                     done.Add("site permissions");
                 }
 

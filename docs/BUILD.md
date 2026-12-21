@@ -104,9 +104,12 @@ Armkro installs a build by itself only if its description is signed with the upd
 1. `tools\build-release.ps1` stamps the UTC build time into the program, writes `dist\armkro-win-x64.update.json` (build
    number, sizes and SHA-256 of the zip and of Armkro.exe) and signs it (`.sig`) with `tools\sign-update.ps1`. Use
    `-PublishDir <folder>` to leave the copy in `publish\`, which the developer's own shortcut opens, alone.
-2. Publish a (private) GitHub release with the zip, `armkro-win-x64.update.json` and `armkro-win-x64.update.json.sig`.
-   Drafts and pre-releases are ignored.
+2. Publish a GitHub release in **arme-arme/Armkro** with the zip, `armkro-win-x64.update.json` and
+   `armkro-win-x64.update.json.sig`. Drafts and pre-releases are ignored. From 0.6.1 Armkro reads that repository over
+   HTTPS without an account; while it is private, GitHub answers 404 and Armkro falls back to a signed-in `gh`.
+   0.6.0 and older read arme-arme/Armkro-browser through `gh`: publish the update files there too, once, so they move over.
 
 The key is a Windows key of the developer's account, created as not exportable (`tools\sign-update.ps1 -CreateKey`). It
 cannot be backed up: on a new PC create a new one, put its public half into `UpdateKeys` and install that build once by
-hand. It is separate from the Android key and is not a code-signing certificate.
+hand. It is separate from the Android key and is not a code-signing certificate. Because it is a single copy, a second
+trusted key kept offline (UpdateKeys.Trusted takes a list) would let updates continue if this PC is lost; not set up yet.

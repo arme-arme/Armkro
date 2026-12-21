@@ -825,6 +825,7 @@ public partial class MainWindow
         core.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(() => CloseTab(tab));
         core.DownloadStarting += (_, e) => Downloads.HandleDownloadStarting(core, e, this);
         core.PermissionRequested += (_, e) => OnPermissionRequested(tab, e);
+        EnginePermissions.CleanOnce(core.Profile);
         core.ProcessFailed += (_, e) => OnProcessFailed(tab, e);
         core.ContextMenuRequested += (_, e) => OnContextMenuRequested(tab, core, e);
         core.ServerCertificateErrorDetected += (_, e) =>

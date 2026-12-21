@@ -44,7 +44,13 @@ public sealed class DownloadItem : ObservableObject
 
     public bool CanCancel => IsActive && Operation != null;
 
-    public bool CanOpen => Record.State == DownloadState.Completed && File.Exists(Record.FilePath);
+    /// <summary>
+    /// The finished file is still being checked (Mark of the Web, the disguise check, Microsoft Defender). Saved with
+    /// the download, so checks cut short by closing Armkro run again at the next start; until then it cannot be opened.
+    /// </summary>
+    public bool ChecksPending => Record.State == DownloadState.Completed && Record.ScanStatus == ScanStatus.Scanning;
+
+    public bool CanOpen => Record.State == DownloadState.Completed && !ChecksPending && File.Exists(Record.FilePath);
 
     public bool CanShowInFolder => File.Exists(Record.FilePath) || Directory.Exists(Path.GetDirectoryName(Record.FilePath));
 
@@ -96,7 +102,7 @@ public sealed class DownloadItem : ObservableObject
                 DownloadState.Blocked => "Blocked · " + (Record.ScanDetail ?? "threat detected"),
                 DownloadState.Completed => Record.ScanStatus switch
                 {
-                    ScanStatus.Scanning => "Scanning with Microsoft Defender…",
+                    ScanStatus.Scanning => "Checking the file for threats…",
                     ScanStatus.Clean => $"{CpuSampler.FormatBytes(Record.ReceivedBytes)} · Scanned: no threats found",
                     ScanStatus.ThreatDetected => "Threat detected · " + Record.ScanDetail,
                     ScanStatus.Failed => $"{CpuSampler.FormatBytes(Record.ReceivedBytes)} · Scan failed: {Record.ScanDetail}",
@@ -165,6 +171,12 @@ public sealed class DownloadService
             foreach (var record in context.Db.Downloads.List(200))
             {
                 Items.Add(new DownloadItem(record));
+            }
+
+            if (Items.Any(i => i.ChecksPending))
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(async () => await ResumeChecksAsync(),
+                    System.Windows.Threading.DispatcherPriority.Background);
             }
         }
 
@@ -300,7 +312,9 @@ public sealed class DownloadService
         }
         catch (Exception ex)
         {
-            Log.Error("Download could not be started.", ex);
+            // Fail closed: a download that cannot be tracked would get no list entry, no checks and no scan.
+            e.Cancel = true;
+            Log.Error("Download could not be started, so it was stopped.", ex);
         }
         finally
         {
@@ -368,6 +382,51 @@ public sealed class DownloadService
     private async Task PostProcessAsync(DownloadItem item, string? pageUrl, DownloadRiskReport risk)
     {
         var record = item.Record;
+        record.ScanStatus = ScanStatus.Scanning; // saved: until the checks end the file cannot be opened, even after a restart
+        Save(item);
+        item.Refresh();
+        try
+        {
+            await CheckFinishedFileAsync(item, pageUrl, risk);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("A downloaded file could not be checked.", ex);
+            record.ScanStatus = ScanStatus.Failed;
+            record.ScanDetail = "the check could not be completed";
+        }
+
+        if (record.ScanStatus == ScanStatus.Scanning)
+        {
+            record.ScanStatus = ScanStatus.NotScanned; // checks done; Defender scanning is turned off
+        }
+
+        Save(item);
+        item.Refresh();
+    }
+
+    /// <summary>Runs the checks again for files whose checks were cut short when Armkro closed.</summary>
+    private async Task ResumeChecksAsync()
+    {
+        foreach (var item in Items.Where(i => i.ChecksPending).ToList())
+        {
+            if (!File.Exists(item.Record.FilePath))
+            {
+                item.Record.ScanStatus = ScanStatus.Failed;
+                item.Record.ScanDetail = "the file was removed before it could be checked";
+                Save(item);
+                item.Refresh();
+                continue;
+            }
+
+            var record = item.Record;
+            await PostProcessAsync(item, null, DownloadRiskAnalyzer.Analyze(record.FilePath, record.Url, record.MimeType));
+        }
+    }
+
+    private async Task CheckFinishedFileAsync(DownloadItem item, string? pageUrl, DownloadRiskReport risk)
+    {
+        var record = item.Record;
         var settings = _context.Settings.Security;
         if (settings.AddMarkOfTheWeb)
         {
@@ -404,6 +463,12 @@ public sealed class DownloadService
         record.ScanStatus = ScanStatus.Scanning;
         item.Refresh();
         var result = await DefenderScanner.ScanFileAsync(record.FilePath);
+        if (result.Outcome == DefenderScanOutcome.Clean && !File.Exists(record.FilePath))
+        {
+            // "Clean" with the file gone: Defender removed what it found (MpCmdRun reports that as success).
+            result = new DefenderScanResult(DefenderScanOutcome.ThreatFound, "Microsoft Defender removed this file as a threat.");
+        }
+
         switch (result.Outcome)
         {
             case DefenderScanOutcome.Clean:
@@ -511,7 +576,8 @@ public sealed class DownloadService
         {
             if (File.Exists(item.Record.FilePath))
             {
-                Process.Start("explorer.exe", $"/select,\"{item.Record.FilePath}\"");
+                // Full path: a bare "explorer.exe" is looked up in Armkro's own folder first.
+                Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{item.Record.FilePath}\"");
             }
             else if (Path.GetDirectoryName(item.Record.FilePath) is { } dir && Directory.Exists(dir))
             {

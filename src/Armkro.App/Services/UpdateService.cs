@@ -93,7 +93,7 @@ public sealed class UpdateService
                 return new FolderUpdateSource(folder);
             }
 #endif
-            return new GitHubUpdateSource();
+            return new ReleaseUpdateSource();
         }
     }
 

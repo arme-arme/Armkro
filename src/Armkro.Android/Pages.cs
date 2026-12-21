@@ -93,8 +93,8 @@ public static class Pages
     public static string BuildContinueUrl(string token, string url)
         => ContinuePrefix + "?token=" + Uri.EscapeDataString(token) + "&url=" + Uri.EscapeDataString(url);
 
-    /// <summary>Reads a continue link; null unless the token matches.</summary>
-    public static string? ParseContinueUrl(string link, string token)
+    /// <summary>Reads a continue link; null unless <paramref name="redeem"/> accepts its token for its address.</summary>
+    public static string? ParseContinueUrl(string link, Func<string, string, bool> redeem)
     {
         var query = link.IndexOf('?', StringComparison.Ordinal) is var q and >= 0 ? link[(q + 1)..] : string.Empty;
         string? foundToken = null;
@@ -113,7 +113,7 @@ public static class Pages
             }
         }
 
-        return foundToken == token && MobileServices.IsWebUrl(url) ? url : null;
+        return foundToken is not null && MobileServices.IsWebUrl(url) && redeem(foundToken, url!) ? url : null;
     }
 
     private static string LetterFor(string url, string title)

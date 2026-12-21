@@ -50,7 +50,7 @@ public sealed class InstallerTests : IDisposable
 
     /// <summary>An earlier release (default: the 0.2.0 package kept in dist\).</summary>
     private static string OldRelease => Environment.GetEnvironmentVariable("ARMKRO_E2E_OLD_RELEASE")
-                                        ?? Path.Combine(Repo, "dist", "Armchro-0.2.0-win-x64", "Armkro.exe");
+                                        ?? Path.Combine(Repo, "dist", "Armchro-0.2.0-win-x64", "Armchro.exe"); // released before the rename
 
     /// <summary>The current release build (tools\build-release.ps1 output).</summary>
     private static string NewBuild => Path.Combine(Repo, "publish", "Armkro.exe");

@@ -354,6 +354,19 @@ public sealed partial class MainActivity
                 return;
             }
 
+            // Android's download manager fetches the file again on its own, past Armkro's request filter: check the
+            // address against the dangerous-site lists here (a link that only downloads never shows a page to block).
+            var danger = _services.CheckDangerous(url);
+            if (danger.Blocked)
+            {
+                Dialog().SetTitle("Download blocked")!
+                    .SetMessage((DomainUtils.GetHost(url) ?? url) + " is on the list " + _services.ListName(danger)
+                                + " of sites that spread malware or try to steal passwords. Armkro did not download the file.")!
+                    .SetPositiveButton("OK", (_, _) => { })!
+                    .ShowThemed(_style);
+                return;
+            }
+
             var name = URLUtil.GuessFileName(url, contentDisposition, mimeType) ?? "download";
             var host = DomainUtils.GetHost(url) ?? url;
             var size = length > 0 ? Android.Text.Format.Formatter.FormatShortFileSize(this, length) : "unknown size";

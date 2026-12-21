@@ -22,16 +22,18 @@ concurrency:
 
 jobs:
   windows:
+    # Releases (and SignPath requests) only from main, never from another branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
       SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
 
@@ -51,7 +53,7 @@ jobs:
 
       - name: Upload the unsigned program
         id: unsigned-program
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: armkro-program-unsigned
           path: out/program/Armkro.exe
@@ -59,7 +61,7 @@ jobs:
 
       - name: Sign the program (SignPath)
         if: env.SIGNING == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -87,7 +89,7 @@ jobs:
 
       - name: Upload the unsigned installer
         id: unsigned-installer
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: armkro-installer-unsigned
           path: out/installer/Armkro-Setup-*.exe
@@ -95,7 +97,7 @@ jobs:
 
       - name: Sign the installer (SignPath)
         if: env.SIGNING == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -107,7 +109,7 @@ jobs:
           output-artifact-directory: out/installer
 
       - name: Upload the release files
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: armkro-windows-release
           path: |

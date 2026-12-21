@@ -1,5 +1,44 @@
 # Version history
 
+## 0.6.1 - Security review fixes; YouTube plays on Android (Windows and Android)
+
+Fixes from the security review of 2026-12-21 (Windows app, Core, Android, update mechanism, release workflow).
+
+- **Fixed: a web page could freeze Armkro.** One request with a long, repetitive address made a single filter check take
+  seconds to minutes (measured with the 2026-12-04 lists: 20 KB of `u=https://plausible.io/a&` 194 s, 32 KB of
+  `224/` 11.9 s); on Windows that froze every window. Wildcard rules that must end at the end of the address are now
+  checked in one pass, and each group of rules is checked once per request instead of once per repetition: the same
+  addresses take 1 to 4 ms. The 72,000-request corpus gives exactly the same result for every request (blocked or
+  not, rule, category, exception) and takes the same time. Addresses over 8 KB are checked on a worker thread on
+  Windows, so even a 1 MB address (still about 6 s) no longer blocks the windows; the request waits for the answer.
+- **Fixed (Android): YouTube videos stayed grey or stalled, and some sites' third-party calls failed.** Android does
+  not say what kind of request something is, and the app's guess counted every address without a file extension as a
+  possible "ping", so EasyPrivacy's `*$ping,third-party` blocked them all, YouTube's video data included. A request
+  now counts as a ping only when it is one (it carries `Ping-To`/`Ping-From`). Tested on a Redmi 13 with a
+  diagnostic build: videos play; doubleclick, YouTube's qoe and ptracking calls stay blocked.
+- **Downloads:** a finished file can no longer be opened while it is still being checked (Mark of the Web, the
+  disguise check, Microsoft Defender), and checks cut short by closing Armkro run again at the next start. An error
+  while a download starts now stops it instead of letting it continue unchecked. Defender's "found and removed" is
+  no longer shown as clean (its exit code is 0 in both cases; the threat count it prints now decides).
+- **Privacy:** the page-visible name of the typed-text counter no longer contains a random part that was the same in
+  every profile and private window (a tracker could link them). Site permissions are never stored inside the browser
+  engine any more, and "Reset all permissions" / clearing browsing data also clears what older versions stored there
+  (a site set to Allow could keep the camera after a reset). When the last private window of a profile closes, its
+  downloads and blocked-request list are forgotten.
+- **Address bar:** `user:password@host` typed without `https://` opens the address instead of sending it,
+  password included, to the search engine. A plain `name@example.com` is still a search.
+- **Android:** the "Continue to the site anyway" link of the dangerous-site page works once, only for that address and
+  only after a tap. A download address on a dangerous-site list is refused.
+- **Updates (Windows):** Armkro now reads the releases of github.com/arme-arme/Armkro over HTTPS, so no GitHub program
+  or account is needed once that repository is public; while it is private, a signed-in `gh` is used as before. The
+  signature check is unchanged.
+- **Security log:** critical entries (a warning you clicked through, a threat found) are kept when the log is trimmed,
+  so a page that causes thousands of certificate errors cannot push them out. "Show in folder" starts Explorer by its
+  full path.
+- **Release workflow:** actions are pinned to commit hashes and release builds run only from main.
+- Known and not changed: Android's download manager repeats the page's cookies on redirects (the download address is
+  checked, the cookie behaviour is Android's); the data-folder link is made with `cmd /c mklink`.
+
 ## 0.6.0 - Armchro is now Armkro (Windows)
 
 - **New name: Armkro.** The window, the program (`Armkro.exe`), the internal pages (`armkro://settings` and so on), the

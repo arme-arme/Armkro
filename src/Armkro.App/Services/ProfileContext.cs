@@ -69,7 +69,8 @@ public sealed class ProfileContext : IDisposable
 
     public PrivacyStats Stats { get; } = new();
 
-    public PrivacyStats PrivateStats { get; } = new();
+    /// <summary>Blocked requests of private windows; a new, empty one after the last private window closes.</summary>
+    public PrivacyStats PrivateStats { get; private set; } = new();
 
     public FilterEngine CustomEngine { get; private set; }
 
@@ -183,6 +184,21 @@ public sealed class ProfileContext : IDisposable
 
     /// <summary>Called when the last private window of this profile has closed.</summary>
     public void ForgetPrivatePauses() => _privatePauses.Clear();
+
+    /// <summary>
+    /// The last private window of this profile closed: nothing from that private session stays visible to the next one
+    /// (its finished downloads with their sources, its blocked requests with the pages they came from). Downloads still
+    /// running are left alone and disappear once finished and the next private session ends.
+    /// </summary>
+    public void ForgetPrivateSession()
+    {
+        _privatePauses.Clear();
+        PrivateStats = new PrivacyStats();
+        foreach (var item in PrivateDownloads.Items.Where(i => !i.IsActive).ToList())
+        {
+            PrivateDownloads.Items.Remove(item);
+        }
+    }
 
     public void ReplaceSettings(BrowserSettings settings)
     {

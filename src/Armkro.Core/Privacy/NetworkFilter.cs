@@ -175,30 +175,15 @@ internal static class PatternMatcher
             return end >= 0 && MatchRest(url, end, segs, 1, f.EndAnchor);
         }
 
-        var from = 0;
-        while (from <= url.Length)
+        // The leftmost placement of each segment is optimal for '*' globs; with an end anchor only the last segment is
+        // tied to the end, and MatchRest checks that one where it has to be. So one pass, linear in the URL: a long
+        // hostile address can no longer make one check take seconds.
+        if (Find(url, 0, segs[0], out var segEnd) < 0)
         {
-            var idx = Find(url, from, segs[0], out var segEnd);
-            if (idx < 0)
-            {
-                return false;
-            }
-
-            if (MatchRest(url, segEnd, segs, 1, f.EndAnchor))
-            {
-                return true;
-            }
-
-            // Leftmost placement of a segment is optimal for '*' globs, unless the end must be anchored.
-            if (!f.EndAnchor)
-            {
-                return false;
-            }
-
-            from = idx + 1;
+            return false;
         }
 
-        return false;
+        return segs.Length == 1 && f.EndAnchor ? EndsWith(url, 0, segs[0]) : MatchRest(url, segEnd, segs, 1, f.EndAnchor);
     }
 
     private static bool MatchRest(string url, int pos, string[] segs, int index, bool endAnchor)
@@ -207,15 +192,7 @@ internal static class PatternMatcher
         {
             if (k == segs.Length - 1 && endAnchor)
             {
-                for (var start = pos; start <= url.Length; start++)
-                {
-                    if (MatchAt(url, start, segs[k]) == url.Length)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return EndsWith(url, pos, segs[k]);
             }
 
             if (Find(url, pos, segs[k], out var end) < 0)
@@ -227,6 +204,31 @@ internal static class PatternMatcher
         }
 
         return !endAnchor || pos == url.Length;
+    }
+
+    /// <summary>
+    /// True when <paramref name="seg"/> matches at or after <paramref name="pos"/> and ends exactly at the end of the URL.
+    /// A segment always consumes its own length, except that trailing '^' may match the end of the URL with zero width,
+    /// so only those few start positions are possible (instead of trying every position of the URL).
+    /// </summary>
+    private static bool EndsWith(string url, int pos, string seg)
+    {
+        var trailing = 0;
+        while (trailing < seg.Length && seg[seg.Length - 1 - trailing] == '^')
+        {
+            trailing++;
+        }
+
+        for (var zeroWidth = 0; zeroWidth <= trailing; zeroWidth++)
+        {
+            var start = url.Length - (seg.Length - zeroWidth);
+            if (start >= pos && MatchAt(url, start, seg) == url.Length)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Matches a segment exactly at <paramref name="pos"/>; returns the end index or -1.</summary>

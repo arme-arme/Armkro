@@ -55,7 +55,37 @@ public sealed class MobileServices
     public FilterEngine CustomEngine { get; private set; }
 
     /// <summary>A secret per app start: only Armkro's own warning page knows it, so a web page cannot fake "continue anyway".</summary>
-    public string ContinueToken { get; } = Guid.NewGuid().ToString("N");
+    private readonly Dictionary<string, string> _continueTokens = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A one-time secret for the "Continue to the site anyway" link of one blocked address. The warning page is shown
+    /// in place of the blocked site, so it lives in that site's origin; a secret that worked for any address, and
+    /// more than once, could be read and reused there. Called on WebView's network thread.
+    /// </summary>
+    public string IssueContinueToken(string url)
+    {
+        var token = Guid.NewGuid().ToString("N");
+        lock (_continueTokens)
+        {
+            if (_continueTokens.Count >= 64)
+            {
+                _continueTokens.Clear(); // old warning pages' links simply stop working
+            }
+
+            _continueTokens[token] = url;
+        }
+
+        return token;
+    }
+
+    /// <summary>True once for the token issued for exactly this address.</summary>
+    public bool RedeemContinueToken(string token, string url)
+    {
+        lock (_continueTokens)
+        {
+            return _continueTokens.TryGetValue(token, out var issued) && issued == url && _continueTokens.Remove(token);
+        }
+    }
 
     /// <summary>Total requests blocked since the app started.</summary>
     public int BlockedTotal;

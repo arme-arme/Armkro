@@ -17,13 +17,149 @@ public interface IUpdateSource
 }
 
 /// <summary>
-/// Releases of the private repository, read through the GitHub command-line program (gh) that the user signed in
-/// themselves. The repository stays private and Armkro never sees, stores or ships an access token. gh only talks to
-/// GitHub over HTTPS; what it downloads is trusted only after the signature check.
+/// Armkro's GitHub releases. The public repository is read over plain HTTPS (no account, no program needed). While the
+/// repository is still private, GitHub answers 404 to anonymous requests; then the GitHub command-line program (gh),
+/// signed in by the user, is used instead, if it is installed. Either way, a download is trusted only after the
+/// signature check (UpdateManifest.Verify), never because of where it came from.
 /// </summary>
-public sealed class GitHubUpdateSource : IUpdateSource
+public sealed class ReleaseUpdateSource : IUpdateSource
 {
-    public const string Repository = "arme-arme/Armkro-browser";
+    public const string Repository = "arme-arme/Armkro";
+
+    private readonly HttpUpdateSource _http = new(Repository);
+    private readonly GitHubUpdateSource _gh = new(Repository);
+    private IUpdateSource? _used;
+
+    public async Task<UpdateOffer?> FindAsync(string workFolder, CancellationToken cancellation)
+    {
+        try
+        {
+            var offer = await _http.FindAsync(workFolder, cancellation).ConfigureAwait(false);
+            _used = _http;
+            return offer;
+        }
+        catch (UpdateException) when (_http.LastStatus is System.Net.HttpStatusCode.NotFound && GitHubUpdateSource.FindProgram() is not null)
+        {
+            _used = _gh; // private repository: only a signed-in gh can see it
+            return await _gh.FindAsync(workFolder, cancellation).ConfigureAwait(false);
+        }
+    }
+
+    public Task DownloadAsync(UpdateOffer offer, string fileName, string folder, CancellationToken cancellation)
+        => (_used ?? _http).DownloadAsync(offer, fileName, folder, cancellation);
+}
+
+/// <summary>Releases of a public GitHub repository, read anonymously over HTTPS.</summary>
+public sealed class HttpUpdateSource(string repository) : IUpdateSource
+{
+    private static readonly HttpClient Http = CreateClient();
+
+    /// <summary>The HTTP status of the last failed request (404: the repository is private or does not exist).</summary>
+    public System.Net.HttpStatusCode? LastStatus { get; private set; }
+
+    public async Task<UpdateOffer?> FindAsync(string workFolder, CancellationToken cancellation)
+    {
+        var json = await GetStringAsync($"https://api.github.com/repos/{repository}/releases?per_page=30", cancellation).ConfigureAwait(false);
+        if (GitHubUpdateSource.NewestTag(json) is not { } tag)
+        {
+            return null;
+        }
+
+        var offer = new UpdateOffer([], [], tag);
+        await DownloadAsync(offer, UpdateManifest.FileName, workFolder, cancellation).ConfigureAwait(false);
+        await DownloadAsync(offer, UpdateManifest.SignatureFileName, workFolder, cancellation).ConfigureAwait(false);
+        return offer with
+        {
+            Manifest = GitHubUpdateSource.ReadSmall(Path.Combine(workFolder, UpdateManifest.FileName)),
+            Signature = GitHubUpdateSource.ReadSmall(Path.Combine(workFolder, UpdateManifest.SignatureFileName)),
+        };
+    }
+
+    public async Task DownloadAsync(UpdateOffer offer, string fileName, string folder, CancellationToken cancellation)
+    {
+        if (!UpdateManifest.SafeName().IsMatch(fileName) || !UpdateManifest.SafeName().IsMatch(offer.Location))
+        {
+            throw new UpdateException("The release has an unexpected name.");
+        }
+
+        var target = Path.Combine(folder, fileName);
+        var url = $"https://github.com/{repository}/releases/download/{Uri.EscapeDataString(offer.Location)}/{Uri.EscapeDataString(fileName)}";
+        try
+        {
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+            Check(response);
+            await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+            await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None);
+            var buffer = new byte[1 << 16];
+            long total = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
+            {
+                total += read;
+                if (total > UpdateManifest.MaxFileBytes)
+                {
+                    throw new UpdateException("The download is larger than any Armkro release.");
+                }
+
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellation).ConfigureAwait(false);
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new UpdateException("GitHub could not be reached (" + ex.Message + ").", ex);
+        }
+    }
+
+    private async Task<string> GetStringAsync(string url, CancellationToken cancellation)
+    {
+        try
+        {
+            using var response = await Http.GetAsync(url, cancellation).ConfigureAwait(false);
+            Check(response);
+            return await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new UpdateException("GitHub could not be reached (" + ex.Message + ").", ex);
+        }
+    }
+
+    private void Check(HttpResponseMessage response)
+    {
+        // Redirects (release files live on GitHub's download servers) stay on HTTPS: HttpClient never follows a
+        // redirect from https to http.
+        if (response.RequestMessage?.RequestUri is { Scheme: not "https" })
+        {
+            throw new UpdateException("GitHub answered over an insecure connection.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            LastStatus = response.StatusCode;
+            throw new UpdateException($"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+        }
+    }
+
+    private static HttpClient CreateClient()
+    {
+        var client = Net.PrivateHttp.Create(TimeSpan.FromMinutes(10), "Armkro-Updater");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+}
+
+/// <summary>
+/// Releases read through the GitHub command-line program (gh) that the user signed in themselves (needed while the
+/// repository is private). Armkro never sees, stores or ships an access token. gh only talks to GitHub over HTTPS.
+/// </summary>
+public sealed class GitHubUpdateSource(string repository) : IUpdateSource
+{
+    public GitHubUpdateSource()
+        : this(ReleaseUpdateSource.Repository)
+    {
+    }
+
+    private string Repository => repository;
 
     /// <summary>Only the copy in Program Files (writable by administrators only), never one found through PATH.</summary>
     public static string? FindProgram()

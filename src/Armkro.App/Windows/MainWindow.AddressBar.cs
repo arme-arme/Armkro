@@ -819,13 +819,7 @@ public partial class MainWindow
         Context.Db.Permissions.Set(origin, kind, state);
         if (Enum.TryParse<CoreWebView2PermissionKind>(kind, out var permissionKind) && _activeTab?.WebView.LiveCore() is { } core)
         {
-            var engineState = state switch
-            {
-                SitePermissionState.Allow => CoreWebView2PermissionState.Allow,
-                SitePermissionState.Block => CoreWebView2PermissionState.Deny,
-                _ => CoreWebView2PermissionState.Default,
-            };
-            _ = core.Profile.SetPermissionStateAsync(permissionKind, origin, engineState);
+            EnginePermissions.Forget(core.Profile, permissionKind, origin); // answered from the database from now on
         }
     }
 

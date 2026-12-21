@@ -16,7 +16,7 @@ public sealed class DataCompatibilityTests(ITestOutputHelper output)
     private static readonly string Repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
     private static string OldRelease => Environment.GetEnvironmentVariable("ARMKRO_E2E_OLD_RELEASE")
-                                        ?? Path.Combine(Repo, "dist", "Armchro-0.2.0-win-x64", "Armkro.exe");
+                                        ?? Path.Combine(Repo, "dist", "Armchro-0.2.0-win-x64", "Armchro.exe"); // released before the rename
 
     private static Process StartOld(ArmkroInstance app, params string[] args)
     {

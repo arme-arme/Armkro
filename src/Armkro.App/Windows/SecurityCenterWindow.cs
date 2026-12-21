@@ -285,6 +285,10 @@ public sealed class SecurityCenterWindow : Window
             if (Dialogs.Confirm(this, "Reset all site permissions?", "Every site will have to ask again.", "Reset", danger: true))
             {
                 _context.Db.Permissions.ClearAll();
+                if (_owner.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null) is { } core)
+                {
+                    _ = EnginePermissions.ResetAllAsync(core.Profile);
+                }
             }
         });
         DockPanel.SetDock(reset, Dock.Right);
@@ -341,13 +345,7 @@ public sealed class SecurityCenterWindow : Window
             var core = _owner.Tabs.Select(t => t.WebView.LiveCore()).FirstOrDefault(c => c != null);
             if (core != null)
             {
-                var engineState = state switch
-                {
-                    SitePermissionState.Allow => CoreWebView2PermissionState.Allow,
-                    SitePermissionState.Block => CoreWebView2PermissionState.Deny,
-                    _ => CoreWebView2PermissionState.Default,
-                };
-                _ = core.Profile.SetPermissionStateAsync(engineKind, origin, engineState);
+                EnginePermissions.Forget(core.Profile, engineKind, origin); // answered from the database from now on
             }
         }
     }

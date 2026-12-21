@@ -131,6 +131,21 @@ public static class DefenderScanner
     {
         var summary = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .LastOrDefault(l => l.Contains("threat", StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+        // MpCmdRun exits with 0 both for "no malware" and for "malware found and removed", and with 2 both for "malware
+        // not removed" and for scan errors, so the threat count it prints decides first.
+        var threats = System.Text.RegularExpressions.Regex.Matches(output, @"found\s+(\d+)\s+threat", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            .Select(m => int.TryParse(m.Groups[1].Value, out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        if (threats > 0)
+        {
+            return new DefenderScanResult(DefenderScanOutcome.ThreatFound,
+                string.IsNullOrEmpty(summary) ? "Microsoft Defender detected a threat in this file." : summary);
+        }
+
+        if (exitCode == 2 && output.Contains("failed with hr", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DefenderScanResult(DefenderScanOutcome.Failed, "The scan failed. " + summary);
+        }
+
         return exitCode switch
         {
             0 => new DefenderScanResult(DefenderScanOutcome.Clean, "Microsoft Defender found no threats."),

@@ -162,7 +162,9 @@ Armkro looks for a new version on GitHub every six hours, downloads it in the ba
 Armkro (**Restart now** does it at once and opens your tabs again). Settings → About shows what it is doing, has
 **Check for updates**, and the switch that turns automatic updates off.
 
-- It needs the GitHub command-line program (`gh`) signed in on this PC, because Armkro's releases are private.
+- It reads the releases of github.com/arme-arme/Armkro over HTTPS. While that repository is private, it needs the GitHub
+  command-line program (`gh`) signed in on this PC instead. Either way only a build signed with Armkro's update key is
+  installed.
 - Before every update Armkro keeps the version you have and a copy of your browsing data (without caches) in the
   `Updates` folder of its data folder. The two newest programs and one data copy are kept, the data for at most two weeks.
   Clearing browsing data or deleting a profile deletes the data copy too.

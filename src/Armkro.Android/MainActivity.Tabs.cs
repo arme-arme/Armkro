@@ -397,7 +397,8 @@ public sealed partial class MainActivity
     }
 
     /// <summary>armkro: links from Armkro's own pages and the address bar.</summary>
-    public void HandleInternalLink(BrowserTab tab, string url)
+    /// <param name="userGesture">False when a page (not a tap) started the navigation: the continue link then does nothing.</param>
+    public void HandleInternalLink(BrowserTab tab, string url, bool userGesture = true)
     {
         var lower = url.ToLowerInvariant();
         if (lower.StartsWith(Pages.FocusAddressUrl, StringComparison.Ordinal))
@@ -420,7 +421,7 @@ public sealed partial class MainActivity
         }
         else if (lower.StartsWith(Pages.ContinuePrefix, StringComparison.Ordinal))
         {
-            if (Pages.ParseContinueUrl(url, _services.ContinueToken) is { } target && DomainUtils.GetHost(target) is { } host)
+            if (userGesture && Pages.ParseContinueUrl(url, _services.RedeemContinueToken) is { } target && DomainUtils.GetHost(target) is { } host)
             {
                 _services.BypassDangerousHost(host);
                 Load(tab, target);
@@ -445,7 +446,7 @@ public sealed partial class MainActivity
     }
 
     public string DangerousPageHtml(string url, string listName)
-        => Pages.DangerousSite(_style, url, listName, Pages.BuildContinueUrl(_services.ContinueToken, url));
+        => Pages.DangerousSite(_style, url, listName, Pages.BuildContinueUrl(_services.IssueContinueToken(url), url));
 
     // ---- Events from the web views ----
 

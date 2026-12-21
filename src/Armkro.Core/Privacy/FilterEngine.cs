@@ -236,6 +236,7 @@ public sealed class FilterEngine
         }
 
         var lower = ctx.LowerUrl;
+        var visited = VisitedBuckets();
         var i = 0;
         while (i < lower.Length)
         {
@@ -251,7 +252,7 @@ public sealed class FilterEngine
                 i++;
             }
 
-            if (i - start >= 2 && _tokenFiltersLookup.TryGetValue(lower.AsSpan(start, i - start), out var bucket))
+            if (i - start >= 2 && _tokenFiltersLookup.TryGetValue(lower.AsSpan(start, i - start), out var bucket) && FirstVisit(visited, bucket))
             {
                 foreach (var f in bucket)
                 {
@@ -284,6 +285,23 @@ public sealed class FilterEngine
         return found;
     }
 
+    [ThreadStatic]
+    private static HashSet<List<NetworkFilter>>? t_visitedBuckets;
+
+    /// <summary>
+    /// The token buckets already checked for the current request. A token that occurs many times in one URL
+    /// ("analytics/" x 4,000) is checked once: before, each occurrence ran the whole bucket again, and one hostile
+    /// address froze the browser for seconds. Per thread (the UI thread on Windows, WebView's network threads on Android).
+    /// </summary>
+    private static HashSet<List<NetworkFilter>> VisitedBuckets()
+    {
+        var set = t_visitedBuckets ??= new HashSet<List<NetworkFilter>>(ReferenceEqualityComparer.Instance);
+        set.Clear();
+        return set;
+    }
+
+    private static bool FirstVisit(HashSet<List<NetworkFilter>> visited, List<NetworkFilter> bucket) => visited.Add(bucket);
+
     private static bool CategoryAllowed(NetworkFilter f, FilterCategory? onlyCategory)
         => onlyCategory is not { } only || f.Category == only;
 
@@ -313,6 +331,7 @@ public sealed class FilterEngine
         }
 
         var lower = ctx.LowerUrl;
+        var visited = VisitedBuckets();
         var i = 0;
         while (i < lower.Length)
         {
@@ -328,7 +347,7 @@ public sealed class FilterEngine
                 i++;
             }
 
-            if (i - start >= 2 && _exceptionTokenLookup.TryGetValue(lower.AsSpan(start, i - start), out var bucket))
+            if (i - start >= 2 && _exceptionTokenLookup.TryGetValue(lower.AsSpan(start, i - start), out var bucket) && FirstVisit(visited, bucket))
             {
                 foreach (var f in bucket)
                 {

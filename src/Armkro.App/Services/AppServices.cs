@@ -474,7 +474,7 @@ public sealed class AppServices
 
         if (window.IsPrivate && !window.Context.Windows.Any(w => w.IsPrivate))
         {
-            window.Context.ForgetPrivatePauses();
+            window.Context.ForgetPrivateSession();
         }
 
         if (_windows.Count == 0 && !_shuttingDown)

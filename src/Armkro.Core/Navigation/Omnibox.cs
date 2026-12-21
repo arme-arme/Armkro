@@ -148,9 +148,24 @@ public static partial class Omnibox
         url = string.Empty;
         var end = text.IndexOfAny(['/', '?', '#']);
         var hostPort = end < 0 ? text : text[..end];
-        if (hostPort.Length == 0 || hostPort.Contains('@', StringComparison.Ordinal))
+        if (hostPort.Length == 0)
         {
             return false;
+        }
+
+        var at = hostPort.LastIndexOf('@');
+        if (at >= 0)
+        {
+            // "user:pass@host" is an address with a sign-in: never send it (password included) to the search engine.
+            // A plain "name@example.com" stays a search, as in other browsers (it is usually an email address).
+            var userInfo = hostPort[..at];
+            if (!userInfo.Contains(':', StringComparison.Ordinal) || !TryNormalizeHost(text[(at + 1)..], out var inner))
+            {
+                return false;
+            }
+
+            var schemeEnd = inner.IndexOf("://", StringComparison.Ordinal) + 3;
+            return TryBuild(inner[..schemeEnd] + userInfo + "@" + inner[schemeEnd..], out url);
         }
 
         string host;

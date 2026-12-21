@@ -15,7 +15,12 @@ namespace Armkro.App.Windows;
 /// </summary>
 public partial class MainWindow
 {
-    private static readonly string EditCounterKey = "__armkroEdits" + Guid.NewGuid().ToString("N")[..12];
+    /// <summary>
+    /// A fixed name on purpose. It is readable by every page (Object.getOwnPropertyNames(window)); a random part made it
+    /// one 48-bit value per Armkro process, the same in every profile and private window, which trackers could use to
+    /// link them. It is defined before any page script runs and cannot be redefined, so a page cannot fake it either.
+    /// </summary>
+    internal const string EditCounterKey = "__armkroEdits";
 
     private static readonly string EditCounterScript =
         "(()=>{try{const k='" + EditCounterKey + "';if(Object.prototype.hasOwnProperty.call(window,k))return;let n=0;" +

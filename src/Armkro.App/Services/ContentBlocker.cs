@@ -126,44 +126,83 @@ public sealed class ContentBlocker
                 return;
             }
 
-            var custom = _context.CustomEngine;
-            var result = _context.Filters.Engine.Match(uri, tab.PageHost, type, mask);
-            string listName;
-            if (result.Blocked)
+            var pageHost = tab.PageHost;
+            if (uri.Length > LongUrl)
             {
-                if (result.Category != FilterCategory.Malicious && custom.IsExcepted(uri, tab.PageHost, type))
+                // A very long address takes noticeably longer to check (a page can send megabytes): check it on a
+                // worker thread so the windows stay responsive. The request waits for the answer, so nothing is let
+                // through unchecked.
+                var deferral = e.GetDeferral();
+                var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                _ = Task.Run(() => Check(uri, pageHost, type, mask)).ContinueWith(t => dispatcher.BeginInvoke(() =>
                 {
-                    return;
-                }
-
-                listName = _context.Filters.Engine.ListName(result.ListIndex);
+                    try
+                    {
+                        if (t.IsCompletedSuccessfully && t.Result is { } hit)
+                        {
+                            Block(tab, core, e, uri, pageHost, type, hit.Result, hit.ListName);
+                        }
+                        else if (t.IsFaulted)
+                        {
+                            Log.Warn("Request filtering failed for one request.", t.Exception);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("Request filtering failed for one request.", ex);
+                    }
+                    finally
+                    {
+                        deferral.Complete();
+                    }
+                }), TaskScheduler.Default);
+                return;
             }
-            else
+
+            if (Check(uri, pageHost, type, mask) is { } found)
             {
-                if ((mask & CategoryMask.Custom) == 0)
-                {
-                    return;
-                }
-
-                result = custom.Match(uri, tab.PageHost, type, CategoryMask.Custom);
-                if (!result.Blocked)
-                {
-                    return;
-                }
-
-                listName = "Custom rules";
+                Block(tab, core, e, uri, pageHost, type, found.Result, found.ListName);
             }
-
-            e.Response = core.Environment.CreateWebResourceResponse(null, 403, BlockedReason, "Content-Type: text/plain");
-            tab.BlockedCount++;
-            var blocked = new BlockedRequest(DateTime.Now, uri, tab.PageHost, result.Category, result.Rule ?? string.Empty, listName, type);
-            Stats.Record(blocked, DomainUtils.GetHost(uri) ?? uri);
-            Blocked?.Invoke(tab, blocked);
         }
         catch (Exception ex)
         {
             Log.Warn("Request filtering failed for one request.", ex);
         }
+    }
+
+    /// <summary>Addresses longer than this are checked on a worker thread (normal ones take well under a millisecond).</summary>
+    internal const int LongUrl = 8 * 1024;
+
+    /// <summary>The list and custom-rule decision for one request, or null when it is allowed. Thread-safe.</summary>
+    private (BlockResult Result, string ListName)? Check(string uri, string? pageHost, ResourceType type, CategoryMask mask)
+    {
+        var custom = _context.CustomEngine;
+        var engine = _context.Filters.Engine;
+        var result = engine.Match(uri, pageHost, type, mask);
+        if (result.Blocked)
+        {
+            return result.Category != FilterCategory.Malicious && custom.IsExcepted(uri, pageHost, type)
+                ? null
+                : (result, engine.ListName(result.ListIndex));
+        }
+
+        if ((mask & CategoryMask.Custom) == 0)
+        {
+            return null;
+        }
+
+        result = custom.Match(uri, pageHost, type, CategoryMask.Custom);
+        return result.Blocked ? (result, "Custom rules") : null;
+    }
+
+    private void Block(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string uri, string? pageHost,
+        ResourceType type, BlockResult result, string listName)
+    {
+        e.Response = core.Environment.CreateWebResourceResponse(null, 403, BlockedReason, "Content-Type: text/plain");
+        tab.BlockedCount++;
+        var blocked = new BlockedRequest(DateTime.Now, uri, pageHost, result.Category, result.Rule ?? string.Empty, listName, type);
+        Stats.Record(blocked, DomainUtils.GetHost(uri) ?? uri);
+        Blocked?.Invoke(tab, blocked);
     }
 
     /// <summary>
@@ -201,25 +240,41 @@ public sealed class ContentBlocker
             }
 
             var type = e.ResourceContext == CoreWebView2WebResourceContext.Document ? ResourceType.Subdocument : Map(e.ResourceContext);
-            var result = _context.Filters.Engine.Match(uri, firstParty, type, mask);
-            var listName = result.Blocked ? _context.Filters.Engine.ListName(result.ListIndex) : "Custom rules";
-            if (result.Blocked && result.Category != FilterCategory.Malicious && _context.CustomEngine.IsExcepted(uri, firstParty, type))
+            void Respond((BlockResult Result, string ListName) hit)
             {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, BlockedReason, "Content-Type: text/plain");
+                Stats.Record(new BlockedRequest(DateTime.Now, uri, firstParty, hit.Result.Category, hit.Result.Rule ?? string.Empty, hit.ListName, type), DomainUtils.GetHost(uri) ?? uri);
+            }
+
+            if (uri.Length > LongUrl)
+            {
+                var deferral = e.GetDeferral();
+                var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                _ = Task.Run(() => Check(uri, firstParty, type, mask)).ContinueWith(t => dispatcher.BeginInvoke(() =>
+                {
+                    try
+                    {
+                        if (t.IsCompletedSuccessfully && t.Result is { } hit)
+                        {
+                            Respond(hit);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn("Request filtering failed for one worker request.", ex);
+                    }
+                    finally
+                    {
+                        deferral.Complete();
+                    }
+                }), TaskScheduler.Default);
                 return;
             }
 
-            if (!result.Blocked && (mask & CategoryMask.Custom) != 0)
+            if (Check(uri, firstParty, type, mask) is { } found)
             {
-                result = _context.CustomEngine.Match(uri, firstParty, type, CategoryMask.Custom);
+                Respond(found);
             }
-
-            if (!result.Blocked)
-            {
-                return;
-            }
-
-            e.Response = core.Environment.CreateWebResourceResponse(null, 403, BlockedReason, "Content-Type: text/plain");
-            Stats.Record(new BlockedRequest(DateTime.Now, uri, firstParty, result.Category, result.Rule ?? string.Empty, listName, type), DomainUtils.GetHost(uri) ?? uri);
         }
         catch (Exception ex)
         {
