@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Code signing prepared (not in place yet):** applied for free code signing at the SignPath Foundation. The
+- **Code signing prepared (not in place yet):** applying for free code signing at the SignPath Foundation. The
   [code signing policy](docs/CODE_SIGNING.md) says who may sign what. The GitHub "Release build" workflow now works
   (it never got past the program step: Chocolatey has no Inno Setup 7; it now takes Inno Setup 7.1.1 from its
   official release, checked by SHA-256), checks signatures and metadata, and keeps signing requests to `main`.

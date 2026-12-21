@@ -14,7 +14,7 @@ replaces the notes of the earlier chat sessions; read it before working.
 - **Never print, copy, move or commit the Android signing key or its passwords** (`%USERPROFILE%\.armchro-signing`,
   ACL: current user only). Losing it means updates can no longer install over 0.4.0 on phones. The same goes for the
   Windows update key and, once code signing exists, the SignPath API token (a GitHub secret only).
-- Never say Windows builds are code-signed until a signed release exists (SignPath Foundation: applied for
+- Never say Windows builds are code-signed until a signed release exists (SignPath Foundation: being applied for
   2026-12-21, not approved yet; see `docs/CODE_SIGNING.md`). Only the user submits applications and approves signing
   requests.
 - Never weaken security, filtering, profile isolation, download protection (SmartScreen, Defender) or data

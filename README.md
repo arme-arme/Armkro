@@ -61,7 +61,7 @@ with Edge). Details: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Code signing policy
 
-Free code signing for the Windows program and installer has been applied for at the SignPath Foundation and is
+Free code signing for the Windows program and installer is being applied for at the SignPath Foundation and is
 **not in place yet**: current releases are unsigned. Once it is approved, signed releases will say "Free code signing
 provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)".
 Only builds made by this repository's GitHub Actions workflow from `main` and approved by hand are signed. Team and
@@ -88,7 +88,7 @@ Requires the .NET 10 SDK. The Android app also needs the .NET `android` workload
 - [Building](docs/BUILD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Privacy and security](docs/PRIVACY_AND_SECURITY.md)
-- [Code signing policy](docs/CODE_SIGNING.md) (applied for, not in place yet)
+- [Code signing policy](docs/CODE_SIGNING.md) (being applied for, not in place yet)
 - [Testing (unit and end-to-end) and the Chrome comparison](docs/TESTING.md)
 - [Security and reliability test report 0.3.0](docs/SECURITY_TESTING_0.3.0.md)
 - [Release-readiness report 0.3.0](docs/RELEASE_READINESS_0.3.0.md) (tested and untested areas, open issues, build identifier)

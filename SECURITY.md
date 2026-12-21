@@ -39,7 +39,7 @@ filter lists that miss an ad, and attacks that need someone who already controls
 
 - Windows packages are currently **not code-signed**; Windows SmartScreen will warn about them. Only download
   releases from this repository's Releases page, and compare its SHA-256 hash when one is published with the release.
-  Code signing through the SignPath Foundation has been applied for and is not in place yet; who may sign what, once
+  Code signing through the SignPath Foundation is being applied for and is not in place yet; who may sign what, once
   it is, is in the [code signing policy](docs/CODE_SIGNING.md).
 - Automatic updates (Windows, from 0.5.0) are installed only if their description is signed with Armkro's update key and the
   downloaded program matches the SHA-256 in it; an older build is never installed. Whoever controls the developer's

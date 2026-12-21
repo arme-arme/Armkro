@@ -1,6 +1,6 @@
 # Code signing policy
 
-> **Status (2026-12-21): applied for, not in place.** Armkro has applied for free code signing from the SignPath
+> **Status (2026-12-21): being applied for, not in place.** Armkro is applying for free code signing from the SignPath
 > Foundation. Until the application is approved and the first signed release is out, Armkro.exe and the installer
 > are **not signed**: Windows SmartScreen warns before the first start. Compare the SHA-256 published with each
 > release before running a download. This page will say so here, in the README and in the release notes once a
@@ -53,7 +53,7 @@ In practice: no telemetry, usage statistics or crash reports. Armkro downloads i
 publishers and, on Windows, checks GitHub for new versions (can be turned off in Settings, About); neither request
 carries anything about you or your browsing. Pages you visit and the search engine you pick receive what any browser
 sends them, and the browser engine's own Microsoft or Google safety checks work under their privacy policies. The
-details: [Privacy and security](PRIVACY_AND_SECURITY.md) and https://armkro.pages.dev/code-signing#privacy.
+details: [Privacy and security](PRIVACY_AND_SECURITY.md) and the website's [privacy policy](https://armkro.pages.dev/privacy), which also covers the website.
 
 ## Installing and uninstalling
 
