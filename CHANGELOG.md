@@ -1,5 +1,17 @@
 # Version history
 
+## Unreleased
+
+- **Code signing prepared (not in place yet):** applied for free code signing at the SignPath Foundation. The
+  [code signing policy](docs/CODE_SIGNING.md) says who may sign what. The GitHub "Release build" workflow now works
+  (it never got past the program step: Chocolatey has no Inno Setup 7; it now takes Inno Setup 7.1.1 from its
+  official release, checked by SHA-256), checks signatures and metadata, and keeps signing requests to `main`.
+  `tools\build-release.ps1 -ProgramDir` packages the program that workflow built, for signed releases.
+- Every Windows file now says product name "Armkro" (was "Armkro Browser" in Armkro.exe), and the installer carries
+  the program's product version. File and assembly versions follow the version again: 0.6.1 still said 0.6.0.0, so
+  Settings, About showed 0.6.0.
+- Privacy documentation: from 0.6.1 the update check reads GitHub without an account; `gh` is only a fallback.
+
 ## 0.6.1 - Security review fixes; YouTube plays on Android (Windows and Android)
 
 Fixes from the security review of 2026-12-21 (Windows app, Core, Android, update mechanism, release workflow).

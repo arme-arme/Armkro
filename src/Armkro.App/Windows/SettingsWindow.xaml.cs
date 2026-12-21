@@ -148,7 +148,7 @@ public partial class SettingsWindow : Window
             BuildThemeCards();
             LoadThemeOptions();
             BuildFilterLists();
-            VersionText.Text = $"Version {App.Version} (build {UpdateService.BuildId.Split("+src.")[^1]})";
+            VersionText.Text = $"Version {App.Version} (build {UpdateService.BuildId.Split('+')[^1]})";
             ShowUpdateState();
             string engineVersion;
             try

@@ -6,10 +6,17 @@ replaces the notes of the earlier chat sessions; read it before working.
 
 ## Rules the user set (always apply)
 
-- The GitHub repository stays **100% private**. Never make it or any release public.
+- **arme-arme/Armkro is public** since the user's launch decision on 2026-12-21 (release v0.6.1). Every release there
+  is public at once: check releases, docs and commits for personal data (e-mail addresses, paths, device details)
+  before pushing, and ask the user before changing anything public that users see (releases, website claims). The
+  other repositories (Armkro-browser, Armchro archive, armkro-website) stay **private**; never make them public.
 - **Commit or push only when the user asks.**
 - **Never print, copy, move or commit the Android signing key or its passwords** (`%USERPROFILE%\.armchro-signing`,
-  ACL: current user only). Losing it means updates can no longer install over 0.4.0 on phones.
+  ACL: current user only). Losing it means updates can no longer install over 0.4.0 on phones. The same goes for the
+  Windows update key and, once code signing exists, the SignPath API token (a GitHub secret only).
+- Never say Windows builds are code-signed until a signed release exists (SignPath Foundation: applied for
+  2026-12-21, not approved yet; see `docs/CODE_SIGNING.md`). Only the user submits applications and approves signing
+  requests.
 - Never weaken security, filtering, profile isolation, download protection (SmartScreen, Defender) or data
   preservation, not even to improve a benchmark.
 - **Measure, don't assume:** every optimization needs measured before/after numbers; ideas that do not help are
@@ -26,6 +33,14 @@ replaces the notes of the earlier chat sessions; read it before working.
   fail on 2026-12-05).
 
 ## Current state (2026-12-21)
+
+- **Public launch 0.6.1 (2026-12-21):** github.com/arme-arme/Armkro is public, release v0.6.1 (unsigned Setup exe,
+  zip, APK, update files and stable-name copies `Armkro-Setup.exe`, `Armkro-win-x64.zip`, `Armkro-android.apk` that the
+  website links to; every release must upload those too). Armkro 0.6.1 reads the public releases without `gh`.
+- **Code signing (SignPath Foundation):** being applied for. The GitHub "Release build" workflow builds Armkro.exe and
+  the installer from `main` and has SignPath steps that stay off until the repository has `SIGNPATH_*` variables and
+  the secret. Signed releases are packaged with `tools\build-release.ps1 -ProgramDir <workflow artifact>\program`.
+  Setup steps and the policy: `docs/CODE_SIGNING.md`; artifact configurations: `.signpath/`.
 
 - **Renamed to Armkro in 0.6.0 (2026-12-21)**, released and installed on the PC. Deliberately still called Armchro:
   the Android package id `com.armchro.browser`, the signing-key folder, keystore file and alias, the Windows update
