@@ -3,18 +3,20 @@ name: Release build
 # Builds the Windows program and installer from the checked-in sources, for a release. Started by hand (Actions,
 # "Release build", Run workflow) so that every build is a deliberate one.
 #
-# Code signing (SignPath Foundation, free for open-source projects) is prepared but off: it runs only once the
+# Code signing (SignPath Foundation, free for open-source projects; applied for, not in place yet) runs only once the
 # repository variables SIGNPATH_ORGANIZATION_ID and SIGNPATH_PROJECT_SLUG and the secret SIGNPATH_API_TOKEN exist.
-# SignPath signs what this workflow built, after a maintainer approves each request on signpath.io.
+# SignPath signs only what this workflow built from main, after a maintainer approves each request on signpath.io.
+# The SignPath side (artifact configurations, signing policy) is described in docs/CODE_SIGNING.md and .signpath/.
 #
 # Not done here, on purpose: the automatic-update description (armkro-win-x64.update.json) is signed on the
 # maintainer's PC with a key that cannot leave it (tools/sign-update.ps1), and the Android APK is signed on that
-# PC too. The GitHub release is made there from these artifacts (docs/BUILD.md).
+# PC too. The GitHub release is made there from these artifacts (docs/BUILD.md, docs/CODE_SIGNING.md).
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # SignPath reads the uploaded artifacts with this token
 
 concurrency:
   group: release
@@ -22,12 +24,12 @@ concurrency:
 
 jobs:
   windows:
-    # Releases (and SignPath requests) only from main, never from another branch.
-    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+      # Signing requests only from main, never from another branch (SignPath's signing policy allows only main too).
+      # Other branches still build, unsigned, to test this workflow.
+      SIGNING: ${{ github.ref == 'refs/heads/main' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -41,6 +43,7 @@ jobs:
         run: dotnet test tests/Armkro.Tests -c Release
 
       - name: Publish Armkro.exe (self-contained, no test hooks)
+        id: program
         shell: pwsh
         run: |
           $buildNumber = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmm')
@@ -50,6 +53,21 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-release.ps1 -Exe out/program/Armkro.exe
           if ($LASTEXITCODE -ne 0) { throw 'The release executable contains test automation code.' }
           Get-ChildItem out/program -Exclude Armkro.exe | Remove-Item -Recurse -Force
+          # Code signing checks product name and version: every signed file of this build must carry the same ones.
+          $info = (Get-Item out/program/Armkro.exe).VersionInfo
+          if ($info.ProductName -ne 'Armkro') { throw "Product name is '$($info.ProductName)', expected 'Armkro'." }
+          Write-Host "Armkro.exe: $($info.ProductName) $($info.ProductVersion), file version $($info.FileVersion)"
+          "version=$($info.ProductVersion)" >> $env:GITHUB_OUTPUT
+          # What tools/build-release.ps1 -ProgramDir needs to package this program for automatic updates.
+          [xml]$props = Get-Content Directory.Build.props
+          [ordered]@{
+            version        = [string]($props.Project.PropertyGroup.Version | Select-Object -First 1)
+            productVersion = $info.ProductVersion
+            buildNumber    = [long]$buildNumber
+            commit         = $env:GITHUB_SHA
+            run            = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM out/build-info.json
+          Get-Content out/build-info.json
 
       - name: Upload the unsigned program
         id: unsigned-program
@@ -71,21 +89,41 @@ jobs:
           github-artifact-id: ${{ steps.unsigned-program.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: out/program
+          parameters: |
+            version: ${{ toJSON(steps.program.outputs.version) }}
 
-      - name: Install Inno Setup
+      - name: Check the program's signature
+        if: env.SIGNING == 'true'
         shell: pwsh
         run: |
-          choco install innosetup --version=7.1.1 -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed.' }
+          $sig = Get-AuthenticodeSignature out/program/Armkro.exe
+          Write-Host "Armkro.exe: $($sig.Status), signed by $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "Armkro.exe is not validly signed: $($sig.StatusMessage)" }
+
+      # Inno Setup 7 is not on Chocolatey. Its official installer comes from the project's immutable GitHub release,
+      # pinned by SHA-256 here so the build stays fully determined by this repository.
+      - name: Install Inno Setup 7.1.1
+        shell: pwsh
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+          INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup download has SHA-256 $hash, expected $env:INNO_SHA256." }
+          $dir = Join-Path $env:RUNNER_TEMP 'innosetup'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\ISCC.exe")) { throw "Inno Setup could not be installed ($($p.ExitCode))." }
+          "ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
 
       - name: Build the installer
         shell: pwsh
         run: |
-          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1 -PublishDir out/program -Iscc $iscc
+          $iscc = $env:ISCC
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1 -PublishDir out/program -Iscc $iscc -OutputDir out/installer
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
-          New-Item -ItemType Directory -Force out/installer | Out-Null
-          Move-Item dist/Armkro-Setup-*.exe out/installer/
+          Remove-Item out/installer/*.sha256
 
       - name: Upload the unsigned installer
         id: unsigned-installer
@@ -107,6 +145,23 @@ jobs:
           github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: out/installer
+          parameters: |
+            version: ${{ toJSON(steps.program.outputs.version) }}
+
+      - name: Check the installer's signature and write checksums
+        shell: pwsh
+        run: |
+          $files = @(Get-Item out/program/Armkro.exe) + @(Get-ChildItem out/installer/Armkro-Setup-*.exe)
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature $file.FullName
+            Write-Host "$($file.Name): $($sig.Status)"
+            if ($env:SIGNING -eq 'true' -and $sig.Status -ne 'Valid') { throw "$($file.Name) is not validly signed: $($sig.StatusMessage)" }
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash
+            "$hash  $($file.Name)" | Set-Content -Encoding ascii "$($file.FullName).sha256"
+            Write-Host "  SHA-256 $hash"
+          }
+          Copy-Item out/build-info.json out/program/build-info.json
+          if ($env:SIGNING -ne 'true') { Write-Host 'UNSIGNED BUILD: code signing is not set up; say so wherever these files are published.' }
 
       - name: Upload the release files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -114,5 +169,8 @@ jobs:
           name: armkro-windows-release
           path: |
             out/program/Armkro.exe
+            out/program/Armkro.exe.sha256
             out/installer/Armkro-Setup-*.exe
+            out/installer/Armkro-Setup-*.exe.sha256
+            out/program/build-info.json
           if-no-files-found: error

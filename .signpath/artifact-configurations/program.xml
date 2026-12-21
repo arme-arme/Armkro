@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "program" (paste into the SignPath project; slug: program).
+  The GitHub artifact is the ZIP that actions/upload-artifact makes around Armkro.exe. Only a file named Armkro.exe
+  whose product name is Armkro and whose product version is the one the workflow read from it is signed.
+  See docs/CODE_SIGNING.md.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Armkro.exe" product-name="Armkro" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

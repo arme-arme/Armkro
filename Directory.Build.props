@@ -1,10 +1,12 @@
 <Project>
   <PropertyGroup>
     <Version>0.6.1</Version>
-    <AssemblyVersion>0.6.0.0</AssemblyVersion>
-    <FileVersion>0.6.0.0</FileVersion>
+    <!-- Derived from Version so they cannot fall behind it again (0.6.1 still said 0.6.0.0). -->
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
     <Company>Armkro</Company>
-    <Product>Armkro Browser</Product>
+    <!-- Must be the project name: SignPath Foundation requires it in every file it signs (docs/CODE_SIGNING.md). -->
+    <Product>Armkro</Product>
     <Copyright>Copyright © 2026 Armkro</Copyright>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

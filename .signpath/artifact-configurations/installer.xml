@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "installer" (paste into the SignPath project; slug: installer).
+  The GitHub artifact is the ZIP that actions/upload-artifact makes around the Inno Setup installer, which was built
+  from the already signed Armkro.exe. Same product name and version as the program. See docs/CODE_SIGNING.md.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Armkro-Setup-*.exe" product-name="Armkro" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

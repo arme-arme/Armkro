@@ -14,6 +14,11 @@
 #ifndef OutputDir
   #define OutputDir "."
 #endif
+; The product version of Armkro.exe (e.g. 0.6.2+git.0123456789ab). The installer carries the same one, because code
+; signing (docs/CODE_SIGNING.md) requires the same product version in every file of a build.
+#ifndef ProductVersion
+  #define ProductVersion AppVersion
+#endif
 
 [Setup]
 ; Never change AppId: Windows uses it to recognise an installed Armkro when a newer installer runs.
@@ -28,6 +33,7 @@ UninstallDisplayName=Armkro
 UninstallDisplayIcon={app}\Armkro.exe
 VersionInfoVersion={#AppVersion}
 VersionInfoProductName=Armkro
+VersionInfoProductTextVersion={#ProductVersion}
 VersionInfoDescription=Armkro installer
 DefaultDirName={localappdata}\Programs\Armkro
 DisableProgramGroupPage=yes
